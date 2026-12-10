@@ -13,9 +13,13 @@
   }
   .sheet-enter { animation: up .22s ease-out; }
   .drop-enter { animation: down .22s ease-out; }
+  .push-in { animation: pushIn .32s cubic-bezier(.2,.8,.2,1); }
+  .pop-in { animation: popIn .32s cubic-bezier(.2,.8,.2,1); }
+  @keyframes pushIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+  @keyframes popIn { from { transform: translateX(-30%); opacity: .4; } to { transform: translateX(0); opacity: 1; } }
   @keyframes up { from { transform: translateY(100%); } to { transform: translateY(0); } }
   @keyframes down { from { transform: translateY(-120%); } to { transform: translateY(0); } }
-  @media (prefers-reduced-motion: reduce) { .sheet-enter, .drop-enter { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .sheet-enter, .drop-enter, .push-in, .pop-in { animation: none; } }
 </style>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased">
@@ -86,6 +90,8 @@ const P = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8Z" fill="currentColor" stroke="none"/>',
+  walk: '<circle cx="13" cy="4" r="1.5"/><path d="m9 21 2-6 3 3v3"/><path d="M7 12l3-4h4l2 4 2 1"/><path d="m10 8-1 6"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 }
 const icon = (n, c = "size-4") => `<svg aria-hidden="true" class="${c} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`
@@ -93,6 +99,15 @@ const BTN = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl p
 const PRIMARY = `${BTN} bg-blue-700 text-white hover:bg-blue-800`
 const SECONDARY = `${BTN} bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50`
 
+const LEGS = {
+  later: [{ ride: "coastal", from: "08:02 Marlow", fromNote: "Platform 2", to: "08:44 Kingsgate", note: "Direct · 6 stops" }],
+  bus: [{ walk: "Walk to stop B, outside Marlow station", mins: 2 },
+        { ride: "r12", from: "07:55 Marlow stop B", fromNote: "Low-floor bus", to: "08:30 Kingsgate Rd", note: "7 stops" },
+        { walk: "Walk to Kingsgate", mins: 4 }],
+  harbour: [{ ride: "harbour", from: "07:50 Marlow", fromNote: "Platform 3", to: "08:12 Ashby Junction", note: "3 stops" },
+            { walk: "Change at Ashby Junction. Stairs between platforms", mins: 4 },
+            { ride: "harbour", from: "08:18 Ashby Junction", fromNote: "Platform 1", to: "08:30 Kingsgate", note: "2 stops" }],
+}
 const LINES = {
   coastal: { code: "CL", name: "Coastal Line", bg: "bg-sky-700" },
   harbour: { code: "HL", name: "Harbour Line", bg: "bg-violet-700" },
@@ -103,7 +118,7 @@ const SAME_LINE_MAX_EXTRA = 20 // minutes. Placeholder threshold, owned by produ
 
 const initial = () => ({
   tab: "home", disruption: null, scenario: null, switchedTo: null, restored: false, resolved: false,
-  offline: false, notif: "push", marketing: false, stepFree: false, selected: null, updatedAt: null, estEnd: "08:30",
+  offline: false, notif: "push", marketing: false, stepFree: false, selected: null, updatedAt: null, estEnd: "08:30", step: "list",
 })
 
 class ProtoController extends Controller {
@@ -292,12 +307,13 @@ class ProtoController extends Controller {
   get isSheetOpen() { return !this.sheetTarget.classList.contains("hidden") }
   openSheet() {
     this.lastFocus = document.activeElement
+    this.s.step = "list"
     this.sheetTarget.classList.remove("hidden"); this.renderSheet(true)
     this.sheetTarget.querySelector("#sheet-title").focus()
     this.keyHandler = e => this.trap(e); document.addEventListener("keydown", this.keyHandler)
   }
   closeSheet(restoreFocus = true) {
-    this.sheetTarget.classList.add("hidden"); this.sheetTarget.innerHTML = ""
+    this.sheetTarget.classList.add("hidden"); this.sheetTarget.innerHTML = ""; if (this.s) this.s.step = "list"
     if (this.keyHandler) document.removeEventListener("keydown", this.keyHandler)
     if (restoreFocus) (this.screenTarget.querySelector("#trip-h")?.closest("section")?.querySelector("button") || this.lastFocus)?.focus()
   }
@@ -338,8 +354,9 @@ class ProtoController extends Controller {
         </span></span></label>`
   }
 
-  renderSheet(enter = false) {
+  renderSheet(enter = false, anim = "") {
     const s = this.s
+    if (s.step === "confirm") return this.renderConfirm(anim)
     const { list, hidden } = this.options
     const rec = s.scenario === "none" ? null : this.recommend(list)
     const ordered = s.scenario === "none" ? [] : [rec?.alt, ...list.filter(a => a.id !== rec?.alt.id)].filter(Boolean)
@@ -356,8 +373,9 @@ class ProtoController extends Controller {
          <button data-action="proto#close" class="mt-2 w-full ${SECONDARY}">Keep my original trip</button>`
     this.sheetTarget.innerHTML = `
       <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
-      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-3xl bg-slate-50 shadow-2xl">
-        <div class="overflow-y-auto px-5 pt-3 pb-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 flex h-[92%] flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl">
+        <div class="${anim} flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-4">
           <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-3">
             <div>${this.lineLabel("coastal", ` · ${TRIP.from} → ${TRIP.to}`)}
@@ -373,6 +391,62 @@ class ProtoController extends Controller {
           <div class="mt-6">${body}</div>
         </div>
         <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">${primary}</div>
+        </div>
+      </div>`
+  }
+
+  legsHTML(a) {
+    return `<ol class="relative mt-2">${LEGS[a.id].map((l, i, arr) => {
+      const last = i === arr.length - 1
+      if (l.walk) return `<li class="relative flex gap-3 pb-4">
+          <span class="relative flex w-6 justify-center"><span class="absolute inset-y-0 border-l-2 border-dotted border-slate-300 ${last ? "bottom-1/2" : ""}"></span><span class="relative mt-0.5 grid size-6 place-items-center rounded-full bg-slate-100 text-slate-600 ring-2 ring-slate-50">${icon("walk", "size-3.5")}</span></span>
+          <span class="pt-0.5 text-sm text-slate-700">${l.walk} <span class="text-slate-500">· ${l.mins} min</span></span></li>`
+      const [fromT, ...fromP] = l.from.split(" "), [toT, ...toP] = l.to.split(" ")
+      return `<li class="relative flex gap-3 pb-4">
+          <span class="relative flex w-6 justify-center"><span class="absolute top-3 bottom-0 w-1 rounded-full ${LINES[l.ride].bg}"></span><span class="relative mt-1 size-3 rounded-full border-2 border-slate-900 bg-white"></span></span>
+          <span class="flex-1"><span class="flex items-baseline gap-2"><span class="font-semibold tabular-nums">${fromT}</span><span class="font-medium">${fromP.join(" ")}</span></span>
+            <span class="block text-xs text-slate-600">${l.fromNote}</span>
+            <span class="my-2 flex items-center gap-2 text-sm text-slate-700">${this.chip(l.ride)}${LINES[l.ride].name} · ${l.note}</span>
+            <span class="flex items-baseline gap-2"><span class="font-semibold tabular-nums">${toT}</span><span class="font-medium">${toP.join(" ")}</span></span></span></li>`
+    }).join("")}</ol>`
+  }
+
+  renderConfirm(anim) {
+    const s = this.s
+    const { list } = this.options
+    const a = list.find(x => x.id === (s.selected || this.recommend(list)?.alt.id))
+    const ticket = {
+      valid: ["bg-emerald-50 ring-emerald-200 text-emerald-900", "check", "Your Monthly pass is valid on this journey.", "Checked with ticketing at 07:19."],
+      invalid: ["bg-red-50 ring-red-200 text-red-900", "x", "Your Monthly pass isn't valid on this journey.", "You'll need another ticket before boarding. Buy one in Tickets."],
+      unknown: ["bg-amber-50 ring-amber-300 text-amber-950", "help", "We couldn't check your ticket.", "Ticketing isn't responding. Check with staff before boarding."],
+    }[a.ticket]
+    this.sheetTarget.innerHTML = `
+      <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="absolute inset-x-0 bottom-0 flex h-[92%] flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl">
+        <div class="${anim} flex min-h-0 flex-1 flex-col">
+        <div class="flex items-center justify-between px-2 pt-3">
+          <button data-action="proto#back" class="flex min-h-11 items-center gap-0.5 rounded-lg px-2 font-medium text-blue-700 hover:bg-slate-200">${icon("chevronLeft", "size-5")}Options</button>
+          <button data-action="proto#close" aria-label="Close" class="grid size-11 place-items-center rounded-full text-slate-600 hover:bg-slate-200">${icon("x", "size-5")}</button>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          ${this.lineLabel(a.line)}
+          <h2 id="sheet-title" tabindex="-1" class="mt-2 text-2xl font-bold tracking-tight">Switch to the ${a.dep} ${a.short.toLowerCase().replace("coastal line", "Coastal Line").replace("harbour line", "Harbour Line")}?</h2>
+          <dl class="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-slate-200 text-sm ring-1 ring-slate-200">
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Leave</dt><dd class="font-semibold tabular-nums">${a.dep}</dd></div>
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Arrive</dt><dd class="font-semibold tabular-nums">${a.arr}</dd></div>
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">vs. plan</dt><dd class="font-semibold tabular-nums">+${a.diff} min</dd></div>
+          </dl>
+          <h3 class="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-600">Your journey</h3>
+          ${this.legsHTML(a)}
+          <div class="mt-2 flex gap-3 rounded-2xl p-4 ring-1 ${ticket[0]}">${icon(ticket[1], "size-5 mt-0.5")}<p class="text-sm"><span class="block font-semibold">${ticket[2]}</span>${ticket[3]}</p></div>
+          <div class="mt-3 flex gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">${icon(a.access.ok ? "access" : "stairs", "size-5 mt-0.5 text-slate-700")}<p><span class="block font-semibold">${a.access.label}</span>${a.access.ok ? "No stairs on this journey." : "There are stairs at the change."}</p></div>
+          <p class="mt-4 text-sm text-slate-600">We'll keep your ${TRIP.dep} trip. You can switch back from Home at any time.</p>
+        </div>
+        <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">
+          <button data-action="proto#confirm" ${s.offline ? "disabled" : ""} class="w-full ${PRIMARY} disabled:bg-slate-200 disabled:text-slate-600">${s.offline ? "Can't switch while offline" : "Confirm switch"}</button>
+          <button data-action="proto#back" class="mt-2 w-full ${SECONDARY}">Back to options</button>
+        </div>
+        </div>
       </div>`
   }
 
@@ -380,6 +454,17 @@ class ProtoController extends Controller {
 
   // ---------- Switching ----------
   switch() {
+    this.s.selected = this.s.selected || this.recommend(this.options.list)?.alt.id
+    this.s.step = "confirm"; this.renderSheet(false, "push-in")
+    this.sheetTarget.querySelector("#sheet-title").focus()
+    this.announce("Confirm switch")
+  }
+  back() {
+    const sel = this.s.selected
+    this.s.step = "list"; this.renderSheet(false, "pop-in")
+    this.sheetTarget.querySelector(`input[value="${sel}"]`)?.focus()
+  }
+  confirm() {
     const { list } = this.options
     const id = this.s.selected || this.recommend(list)?.alt.id
     const alt = ALTS.find(a => a.id === id)
