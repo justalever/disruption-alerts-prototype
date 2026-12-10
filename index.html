@@ -27,7 +27,7 @@
 
   <!-- Phone -->
   <div class="relative w-[390px] h-[844px] max-w-full rounded-[2.5rem] border-[10px] border-slate-900 bg-white shadow-2xl overflow-hidden flex flex-col">
-    <div class="flex items-center justify-between px-7 pt-3 pb-2 text-xs font-semibold text-slate-900" aria-hidden="true">
+    <div class="flex items-center justify-between px-8 pt-4 pb-2 text-xs font-semibold text-slate-900" aria-hidden="true">
       <span data-proto-target="clock">07:19</span><span class="flex items-end gap-0.5"><span class="h-1.5 w-1 rounded-sm bg-slate-900"></span><span class="h-2 w-1 rounded-sm bg-slate-900"></span><span class="h-2.5 w-1 rounded-sm bg-slate-900"></span><span class="ml-1 flex items-center gap-px"><span class="flex h-3 w-6 items-center rounded-[3px] p-px ring-1 ring-slate-900/50"><span class="h-full w-[80%] rounded-[2px] bg-slate-900"></span></span><span class="h-1 w-0.5 rounded-r-sm bg-slate-900/50"></span></span></span>
     </div>
     <div data-proto-target="offline"></div>
@@ -265,7 +265,7 @@ class ProtoController extends Controller {
       ? `<div class="mt-3 rounded-3xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200"><p class="font-semibold">Hear about it before you leave home</p>
          <p class="mt-1 text-slate-600">Push alerts for your saved trips only. Separate from offers.</p>
          <button data-action="proto#enablePush" class="mt-3 ${SECONDARY} min-h-11 text-sm text-blue-700">Turn on disruption alerts</button></div>` : ""
-    return `<div class="px-4 pt-2 pb-6">
+    return `<div class="px-4 pt-8 pb-6">
       <p class="text-sm font-medium text-slate-600">Thursday 10 December</p>
       <h1 class="text-3xl font-bold tracking-tight">Good morning</h1>
       <h2 class="mt-6 mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Saved trips</h2>
@@ -284,7 +284,7 @@ class ProtoController extends Controller {
       <span aria-hidden="true" class="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-blue-700 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"></span></label>`
     const group = (title, body, note = "") => `<h2 class="mt-6 mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">${title}</h2>
       <div class="divide-y divide-slate-200 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">${body}</div>${note ? `<p class="mt-2 px-1 text-xs text-slate-600">${note}</p>` : ""}`
-    return `<div class="px-4 pt-2 pb-6"><h1 class="text-3xl font-bold tracking-tight">Account</h1>
+    return `<div class="px-4 pt-8 pb-6"><h1 class="text-3xl font-bold tracking-tight">Account</h1>
       <fieldset><legend class="sr-only">Disruption alerts for my trips</legend>
       ${group("Disruption alerts for my trips",
         radio("push", "Push and in-app", "Tell me as soon as a trip is affected") + radio("inapp", "In-app only", "Show it when I open the app") + radio("off", "Off", "Only update the trip card"),
@@ -292,7 +292,7 @@ class ProtoController extends Controller {
       ${group("Marketing", toggle("Offers and news", "Promotions and service news", s.marketing, "proto#setMarketing"))}
       ${group("Accessibility", toggle("Step-free journeys only", "Hide options with stairs or high-floor buses", s.stepFree, "proto#setStepFree"))}</div>`
   }
-  stubHTML(t) { return `<div class="px-4 pt-2"><h1 class="text-3xl font-bold tracking-tight">${t[0].toUpperCase() + t.slice(1)}</h1><p class="mt-2 text-slate-600">Existing tab, unchanged by this feature.</p></div>` }
+  stubHTML(t) { return `<div class="px-4 pt-8"><h1 class="text-3xl font-bold tracking-tight">${t[0].toUpperCase() + t.slice(1)}</h1><p class="mt-2 text-slate-600">Existing tab, unchanged by this feature.</p></div>` }
 
   // ---------- Push ----------
   showPush(kind = "disruption") {
