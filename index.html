@@ -101,6 +101,8 @@ const PRIMARY = `${BTN} bg-blue-700 text-white hover:bg-blue-800`
 const SECONDARY = `${BTN} bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50`
 
 const LEGS = {
+  main: [{ ride: "coastal", from: "07:42 Marlow", fromNote: "Platform 2", to: "08:22 Kingsgate", note: "Direct · 6 stops" }],
+  bus14: [{ ride: "bus14", from: "17:30 Kingsgate Rd", fromNote: "Stop A", to: "18:05 Marlow", note: "11 stops" }],
   later: [{ ride: "coastal", from: "08:02 Marlow", fromNote: "Platform 2", to: "08:44 Kingsgate", note: "Direct · 6 stops" }],
   bus: [{ walk: "Walk to stop B, outside Marlow station", mins: 2 },
         { ride: "r12", from: "07:55 Marlow stop B", fromNote: "Low-floor bus", to: "08:30 Kingsgate Rd", note: "7 stops" },
@@ -188,12 +190,12 @@ class ProtoController extends Controller {
   chip(l) { const L = LINES[l]; return `<span class="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-bold text-white ${L.bg}" aria-hidden="true">${L.code}</span>` }
   lineLabel(l, extra = "") { return `<span class="flex items-center gap-2 text-sm font-medium text-slate-700">${this.chip(l)}${LINES[l].name}${extra}</span>` }
   rail({ dep, from, arr, to, was = null, tone = "slate" }) {
-    const arrCls = was ? (tone === "amber" ? "text-amber-800" : "text-slate-900") : "text-slate-900"
-    return `<div class="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-3">
-      <div><p class="text-2xl font-semibold tracking-tight tabular-nums">${dep}</p><p class="text-sm text-slate-600">${from}</p></div>
-      <div class="flex items-center gap-1 self-start pt-4" aria-hidden="true"><span class="size-2 rounded-full ring-2 ring-slate-400"></span><span class="h-px flex-1 border-t-2 border-dashed border-slate-300"></span><span class="size-2 rounded-full bg-slate-400"></span></div>
-      <div class="text-right"><p class="text-2xl font-semibold tracking-tight tabular-nums ${arrCls}">${was ? `<span class="sr-only">now about </span>~` : ""}${arr}</p>
-        <p class="text-sm text-slate-600">${was ? `<s class="tabular-nums" aria-label="was ${was}">${was}</s> · ` : ""}${to}</p></div></div>`
+    const arrCls = was && tone === "amber" ? "text-amber-800" : "text-slate-900"
+    return `<span class="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-3">
+      <span class="block"><span class="block text-2xl font-semibold tracking-tight tabular-nums">${dep}</span><span class="block text-sm text-slate-600">${from}</span></span>
+      <span class="flex items-center gap-1 self-start pt-4" aria-hidden="true"><span class="size-2 rounded-full ring-2 ring-slate-400"></span><span class="h-px flex-1 border-t-2 border-dashed border-slate-300"></span><span class="size-2 rounded-full bg-slate-400"></span></span>
+      <span class="block text-right"><span class="block text-2xl font-semibold tracking-tight tabular-nums ${arrCls}">${was ? `<span class="sr-only">now about </span>~` : ""}${arr}</span>
+        <span class="block text-sm text-slate-600">${was ? `<s class="tabular-nums" aria-label="was ${was}">${was}</s> · ` : ""}${to}</span></span></span>`
   }
   band(tone, ic, text) {
     const c = { amber: "bg-amber-100 text-amber-900", blue: "bg-blue-100 text-blue-900", emerald: "bg-emerald-100 text-emerald-900" }[tone]
@@ -205,7 +207,9 @@ class ProtoController extends Controller {
 
   tripCardHTML() {
     const s = this.s
-    const card = (inner, ring = "ring-slate-200") => `<section aria-labelledby="trip-h" class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ${ring}">${inner}</section>`
+    const card = (inner, ring = "ring-slate-200", act = 'data-action="proto#openTrip" data-proto-trip-param="main"', label = "Open trip details") => `<section aria-labelledby="trip-h" class="relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 transition hover:shadow-md ${ring}">
+      <button ${act} aria-label="${label}" class="absolute inset-0 z-0 rounded-3xl"></button>
+      <div class="relative pointer-events-none [&_button]:pointer-events-auto">${inner}</div></section>`
     if (s.restored) {
       const alt = ALTS.find(a => a.id === s.switchedTo)
       return card(`${this.band("emerald", "check", `<span id="trip-h">Original service is back</span>`)}
@@ -228,24 +232,24 @@ class ProtoController extends Controller {
             <button data-action="proto#switchBack" class="min-h-11 shrink-0 rounded-lg bg-white px-3 text-sm font-semibold text-blue-700 ring-1 ring-slate-300 hover:bg-slate-50">Switch back</button>
           </div>
           <p class="mt-2 text-xs text-slate-600">We'll tell you if the ${TRIP.dep} comes back.</p>
-          <button data-action="proto#openSheet" class="mt-2 w-full ${SECONDARY}">See disruption details</button></div>`, "ring-blue-200")
+          <button data-action="proto#openSheet" class="mt-2 w-full ${SECONDARY}">See disruption details</button></div>`, "ring-blue-200", 'data-action="proto#openTrip" data-proto-trip-param="switched"', "Open switched journey details")
     }
     if (s.disruption) {
       const rec = s.scenario === "none" ? null : this.recommend(this.options.list)
-      const preview = rec
-        ? `<button data-action="proto#openBest" class="group mt-4 block w-full rounded-2xl bg-slate-50 p-3 text-left ring-1 ring-slate-200 hover:bg-slate-100">
-             <span class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-600">Best option now${icon("chevronRight", "size-4 text-slate-400 group-hover:text-slate-600")}</span>
-             <span class="mt-2 flex items-center justify-between gap-3">${this.lineLabel(rec.alt.line)}<span class="text-xs font-semibold tabular-nums text-slate-700">+${rec.alt.diff} min</span></span>
-             <span class="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight tabular-nums">${rec.alt.dep}<span class="text-slate-400" aria-label="to">→</span>${rec.alt.arr}</span>
-             <span class="mt-2 flex flex-wrap gap-1.5">${this.ticketBadge(rec.alt.ticket)}${this.badge("neutral", rec.alt.access.label, "access")}</span></button>`
-        : `<div class="mt-4 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">Looking for alternatives. We'll update this card.</div>`
-      return card(`${this.band("amber", "alert", `<span id="trip-h">Delayed about 25 min</span>`)}
-        <div class="p-4">${this.lineLabel("coastal")}
-          ${this.rail({ dep: TRIP.dep, from: TRIP.from, arr: "08:47", was: TRIP.arr, to: TRIP.to, tone: "amber" })}
-          <p class="mt-3 text-sm text-slate-700">Signal failure at Ashby. Expected to end around ${s.estEnd}.</p>
-          ${preview}
-          <button data-action="proto#openSheet" class="mt-4 w-full ${PRIMARY}">${rec ? "See all options" : "See details"} ${icon("arrow")}</button>
-          <div class="mt-3">${this.source()}</div></div>`, "ring-amber-300")
+      const t = rec && { valid: ["text-emerald-700", "Pass valid"], invalid: ["text-red-700", "Pass not valid"], unknown: ["text-amber-800", "Check ticket"] }[rec.alt.ticket]
+      const best = rec
+        ? `<button data-action="proto#openBest" class="group flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+             ${this.chip(rec.alt.line)}
+             <span class="min-w-0 flex-1"><span class="block text-xs font-medium text-slate-600">Best option</span>
+               <span class="block font-semibold tabular-nums">${rec.alt.dep} – ${rec.alt.arr} <span class="font-normal text-slate-600">· +${rec.alt.diff} min</span></span>
+               <span class="block text-[13px] text-slate-600">${rec.alt.short} · <span class="font-medium ${t[0]}">${t[1]}</span></span></span>
+             ${icon("chevronRight", "size-5 text-slate-400 group-hover:text-slate-600")}</button>`
+        : `<p class="px-4 py-3 text-sm text-slate-600">Looking for alternatives…</p>`
+      return card(`<div class="flex items-center gap-2 bg-amber-100 px-4 py-2.5 text-sm text-amber-900">${icon("alert")}<span class="truncate"><span id="trip-h" class="font-semibold">Delayed about 25 min</span> · Signal failure</span></div>
+        <div class="px-4 pt-3 pb-4">${this.lineLabel("coastal")}
+          ${this.rail({ dep: TRIP.dep, from: TRIP.from, arr: "08:47", was: TRIP.arr, to: TRIP.to, tone: "amber" })}</div>
+        <div class="divide-y divide-slate-200 border-t border-slate-200">${best}
+          <button data-action="proto#openSheet" class="flex w-full items-center justify-between px-4 py-3 text-left font-medium text-blue-700 hover:bg-slate-50">${rec ? "See all options" : "See details"}${icon("chevronRight", "size-5")}</button></div>`, "ring-amber-300", 'data-action="proto#openSheet"', "Open disruption and options")
     }
     return card(`<div class="p-4"><div class="flex items-center justify-between">${this.lineLabel("coastal")}
         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">${icon("dot", "size-2.5")}<span id="trip-h">On time</span></span></div>
@@ -266,9 +270,9 @@ class ProtoController extends Controller {
       <h1 class="text-3xl font-bold tracking-tight">Good morning</h1>
       <h2 class="mt-6 mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Saved trips</h2>
       ${banner}${this.tripCardHTML()}${nudge}
-      <section class="mt-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200"><div class="flex items-center justify-between">${this.lineLabel("bus14")}
-        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">${icon("dot", "size-2.5")}On time</span></div>
-        ${this.rail({ dep: "17:30", from: "Kingsgate Rd", arr: "18:05", to: "Marlow" })}</section></div>`
+      <button data-action="proto#openTrip" data-proto-trip-param="bus14" class="mt-3 block w-full rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 transition hover:shadow-md"><span class="flex items-center justify-between">${this.lineLabel("bus14")}
+        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">${icon("dot", "size-2.5")}On time</span></span>
+        ${this.rail({ dep: "17:30", from: "Kingsgate Rd", arr: "18:05", to: "Marlow" })}</button></div>`
   }
 
   accountHTML() {
@@ -306,6 +310,14 @@ class ProtoController extends Controller {
 
   // ---------- Sheet ----------
   get isSheetOpen() { return !this.sheetTarget.classList.contains("hidden") }
+  openTrip({ params: { trip } }) {
+    this.lastFocus = document.activeElement
+    this.s.step = "trip"; this.s.tripId = trip
+    this.sheetTarget.classList.remove("hidden"); this.renderSheet(false, "")
+    this.sheetTarget.querySelector("#sheet-title").focus()
+    this.keyHandler = e => this.trap(e); document.addEventListener("keydown", this.keyHandler)
+  }
+  switchBackFromSheet() { this.closeSheet(false); this.switchBack() }
   openBest() {
     this.openSheet()
     this.s.selected = this.recommend(this.options.list)?.alt.id
@@ -371,6 +383,7 @@ class ProtoController extends Controller {
   renderSheet(enter = false, anim = "") {
     const s = this.s
     if (s.step === "confirm") return this.renderConfirm(anim)
+    if (s.step === "trip") return this.renderTrip(anim)
     const { list, hidden } = this.options
     const rec = s.scenario === "none" ? null : this.recommend(list)
     const others = s.scenario === "none" ? [] : list.filter(a => a.id !== rec?.alt.id)
@@ -408,8 +421,8 @@ class ProtoController extends Controller {
       </div>`
   }
 
-  legsHTML(a) {
-    return `<ol class="relative mt-2">${LEGS[a.id].map((l, i, arr) => {
+  legsHTML(legs) {
+    return `<ol class="relative mt-2">${legs.map((l, i, arr) => {
       const last = i === arr.length - 1
       if (l.walk) return `<li class="relative flex gap-3 pb-4">
           <span class="relative flex w-6 justify-center"><span class="absolute inset-y-0 border-l-2 border-dotted border-slate-300 ${last ? "bottom-1/2" : ""}"></span><span class="relative mt-0.5 grid size-6 place-items-center rounded-full bg-slate-100 text-slate-600 ring-2 ring-slate-50">${icon("walk", "size-3.5")}</span></span>
@@ -422,6 +435,50 @@ class ProtoController extends Controller {
             <span class="my-2 flex items-center gap-2 text-sm text-slate-700">${this.chip(l.ride)}${LINES[l.ride].name} · ${l.note}</span>
             <span class="flex items-baseline gap-2"><span class="font-semibold tabular-nums">${toT}</span><span class="font-medium">${toP.join(" ")}</span></span></span></li>`
     }).join("")}</ol>`
+  }
+
+  renderTrip(anim) {
+    const s = this.s, id = s.tripId
+    const alt = id === "switched" ? ALTS.find(a => a.id === s.switchedTo) : null
+    const t = id === "bus14" ? { line: "bus14", dep: "17:30", from: "Kingsgate Rd", arr: "18:05", to: "Marlow", legs: LEGS.bus14, dur: "35 min" }
+      : alt ? { line: alt.line, dep: alt.dep, from: TRIP.from, arr: alt.arr, to: TRIP.to, legs: LEGS[alt.id], dur: "39 min" }
+      : { line: "coastal", dep: TRIP.dep, from: TRIP.from, arr: TRIP.arr, to: TRIP.to, legs: LEGS.main, dur: "40 min" }
+    const status = alt ? ["bg-blue-100 text-blue-800", "check", "Switched journey"] : ["bg-emerald-50 text-emerald-800", "dot", "On time"]
+    const alerts = { push: "Push and in-app", inapp: "In-app only", off: "Off" }[s.notif]
+    const footer = alt
+      ? `<button data-action="proto#switchBackFromSheet" class="w-full ${SECONDARY}">Switch back to the ${TRIP.dep}</button>`
+      : `<button data-action="proto#close" class="w-full ${SECONDARY}">Done</button>`
+    this.sheetTarget.innerHTML = `
+      <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${anim ? "" : "sheet-enter"} absolute inset-x-0 bottom-0 flex h-[92%] flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl">
+        <div class="flex min-h-0 flex-1 flex-col">
+        <div class="flex items-center justify-between px-5 pt-3">
+          <div class="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>${this.lineLabel(t.line)}
+              <h2 id="sheet-title" tabindex="-1" class="focus:outline-none mt-2 text-2xl font-bold tracking-tight">${t.from} to ${t.to}</h2>
+              <span class="mt-2 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${status[0]}">${icon(status[1], "size-2.5")}${status[2]}</span>
+              ${alt ? `<p class="mt-1 text-sm text-slate-700">Switched from the ${TRIP.dep} ${LINES.coastal.name}, which is still delayed.</p>` : ""}</div>
+            <button data-action="proto#close" aria-label="Close" class="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200">${icon("x", "size-5")}</button>
+          </div>
+          <dl class="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-slate-200 text-sm ring-1 ring-slate-200">
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Leave</dt><dd class="font-semibold tabular-nums">${t.dep}</dd></div>
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Arrive</dt><dd class="font-semibold tabular-nums">${t.arr}</dd></div>
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Duration</dt><dd class="font-semibold tabular-nums">${t.dur}</dd></div>
+          </dl>
+          <h3 class="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-600">Your journey</h3>
+          ${this.legsHTML(t.legs)}
+          <h3 class="mt-4 mb-1.5 px-1 text-[13px] font-medium uppercase tracking-wide text-slate-500">Trip settings</h3>
+          <ul class="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 text-sm">
+            <li class="flex items-center justify-between gap-3 px-4 py-3"><span class="flex items-center gap-2">${icon("tickets", "size-5 text-slate-600")}Monthly pass · Coastal zones</span><span class="inline-flex items-center gap-1 font-medium text-emerald-700">${icon("check", "size-3.5")}Valid</span></li>
+            <li><button data-action="proto#goAccount" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50"><span class="flex items-center gap-2">${icon("alert", "size-5 text-slate-600")}Disruption alerts</span><span class="flex items-center gap-1 text-slate-600">${alerts}${icon("chevronRight", "size-4 text-slate-400")}</span></button></li>
+          </ul>
+        </div>
+        <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">${footer}</div>
+        </div>
+      </div>`
   }
 
   renderConfirm(anim) {
@@ -450,7 +507,7 @@ class ProtoController extends Controller {
             <div class="bg-white p-3"><dt class="text-xs text-slate-600">vs. plan</dt><dd class="font-semibold tabular-nums">+${a.diff} min</dd></div>
           </dl>
           <h3 class="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-600">Your journey</h3>
-          ${this.legsHTML(a)}
+          ${this.legsHTML(LEGS[a.id])}
           <div class="mt-2 flex gap-3 rounded-2xl p-4 ring-1 ${ticket[0]}">${icon(ticket[1], "size-5 mt-0.5")}<p class="text-sm"><span class="block font-semibold">${ticket[2]}</span>${ticket[3]}</p></div>
           <div class="mt-3 flex gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">${icon(a.access.ok ? "access" : "stairs", "size-5 mt-0.5 text-slate-700")}<p><span class="block font-semibold">${a.access.label}</span>${a.access.ok ? "No stairs on this journey." : "There are stairs at the change."}</p></div>
           <p class="mt-4 text-sm text-slate-600">We'll keep your ${TRIP.dep} trip. You can switch back from Home at any time.</p>
