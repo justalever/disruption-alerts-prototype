@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewater Transit · Disruption alerts prototype</title>
+<!-- Design system: Tailwind CSS v4 default theme (colors, spacing, type, radius). No component library. -->
+<script src="./vendor/tailwind-browser.js"></script>
+<style type="text/tailwindcss">
+  @layer base {
+    :focus-visible { outline: 3px solid var(--color-blue-600); outline-offset: 2px; }
+  }
+  .sheet-enter { animation: up .22s ease-out; }
+  .drop-enter { animation: down .22s ease-out; }
+  @keyframes up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes down { from { transform: translateY(-120%); } to { transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .sheet-enter, .drop-enter { animation: none; } }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased">
+<div data-controller="proto" class="min-h-screen flex flex-col lg:flex-row items-center lg:items-start justify-center gap-8 p-4 lg:p-10">
+
+  <!-- Phone -->
+  <div class="relative w-[390px] h-[844px] max-w-full rounded-[2.5rem] border-[10px] border-slate-900 bg-white shadow-2xl overflow-hidden flex flex-col">
+    <div class="flex justify-between px-6 pt-2 pb-1 text-xs font-semibold text-slate-900" aria-hidden="true">
+      <span data-proto-target="clock">07:19</span><span>5G ▮▮▮</span>
+    </div>
+    <div data-proto-target="offline"></div>
+    <main data-proto-target="screen" class="flex-1 overflow-y-auto"></main>
+    <nav aria-label="Main" class="border-t border-slate-200 bg-white grid grid-cols-4 text-xs" data-proto-target="tabs"></nav>
+    <div data-proto-target="push" class="absolute inset-x-2 top-8 z-30"></div>
+    <div data-proto-target="sheet" class="absolute inset-0 z-40 hidden"></div>
+    <div data-proto-target="toast" class="absolute inset-x-3 bottom-20 z-50"></div>
+    <div data-proto-target="live" class="sr-only" aria-live="polite"></div>
+  </div>
+
+  <!-- Prototype controls (not part of the app) -->
+  <aside class="w-full max-w-sm lg:w-80 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 text-sm">
+    <h2 class="text-base font-semibold">Prototype controls</h2>
+    <p class="mt-1 text-slate-600">Simulate events the app would receive. Invented data.</p>
+    <div class="mt-4 space-y-2">
+      <button class="w-full rounded-lg bg-slate-900 px-3 py-2 text-left font-medium text-white hover:bg-slate-700" data-action="proto#publish" data-proto-scenario-param="ready">1. Disruption published (alternatives ready)</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#publish" data-proto-scenario-param="none">Disruption, no alternatives yet</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#publish" data-proto-scenario-param="ticketUnknown">Disruption, ticketing unavailable</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#update">Disruption updated (end time later)</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#restore">Original service restored</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#toggleOffline">Toggle offline</button>
+      <button class="w-full rounded-lg bg-white px-3 py-2 text-left text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#reset">Reset</button>
+    </div>
+    <p class="mt-4 text-slate-600">Notification and step-free settings live in the app's <strong>Account</strong> tab.</p>
+    <dl class="mt-4 grid grid-cols-2 gap-y-1 text-xs text-slate-600" data-proto-target="debug"></dl>
+  </aside>
+</div>
+
+<script src="./vendor/stimulus.umd.js"></script>
+<script>
+const { Application, Controller } = Stimulus
+
+const TRIP = { dep: "07:42", from: "Marlow", to: "Kingsgate", line: "Coastal Line", arr: "08:22", ticket: "Monthly pass · Coastal zones" }
+
+const ALTS = [
+  { id: "later", kind: "Later departure, same line", title: "08:02 Coastal Line", dep: "08:02", arr: "08:44", diff: 22,
+    ticket: "valid", access: { ok: true, label: "Step-free" }, legs: "Marlow → Kingsgate, direct" },
+  { id: "bus", kind: "Bus replacement", title: "07:55 Replacement bus R12", dep: "07:55", arr: "08:34", diff: 12,
+    ticket: "valid", access: { ok: true, label: "Low floor" }, legs: "Stop B outside Marlow station → Kingsgate Rd" },
+  { id: "harbour", kind: "Other line", title: "07:50 Harbour Line", dep: "07:50", arr: "08:30", diff: 8,
+    ticket: "invalid", access: { ok: false, label: "Stairs at Ashby Junction" }, legs: "Change at Ashby Junction (4 min)" },
+]
+const SAME_LINE_MAX_EXTRA = 20 // minutes. Placeholder threshold, owned by product.
+
+const initial = () => ({
+  tab: "home", disruption: null, scenario: null, switchedTo: null, restored: false, resolved: false,
+  offline: false, notif: "push", marketing: false, stepFree: false, selected: null, updatedAt: null, estEnd: "08:30",
+})
+
+class ProtoController extends Controller {
+  static targets = ["screen", "tabs", "push", "sheet", "toast", "live", "offline", "debug", "clock"]
+
+  connect() { this.s = initial(); this.render() }
+
+  // ---------- Simulated events ----------
+  publish({ params: { scenario } }) {
+    Object.assign(this.s, { disruption: true, scenario, switchedTo: null, restored: false, resolved: false, updatedAt: null, estEnd: "08:30", selected: null })
+    this.closeSheet(false)
+    this.render()
+    if (this.s.notif === "push") this.showPush()
+    else this.announce(this.s.notif === "inapp" ? "Your 07:42 trip is disrupted. Banner shown on Home." : "Trip disrupted. Alerts are off, so only the Home card changes.")
+  }
+  update() {
+    if (!this.s.disruption) return
+    Object.assign(this.s, { updatedAt: "07:31", estEnd: "08:50" })
+    this.render(); if (this.isSheetOpen) this.renderSheet()
+    this.announce("Disruption updated at 07:31. Now expected to end around 08:50.")
+  }
+  restore() {
+    if (!this.s.disruption) return
+    if (this.s.switchedTo) { this.s.restored = true } else { this.s.disruption = null; this.s.resolved = true }
+    this.closeSheet(false); this.render()
+    if (this.s.notif === "push") this.showPush("restored")
+  }
+  toggleOffline() { this.s.offline = !this.s.offline; this.render(); if (this.isSheetOpen) this.renderSheet() }
+  reset() { this.s = initial(); this.closeSheet(false); this.pushTarget.innerHTML = ""; this.toastTarget.innerHTML = ""; this.render() }
+
+  // ---------- Rules ----------
+  get options() {
+    let list = ALTS.map(a => ({ ...a, ticket: this.s.scenario === "ticketUnknown" ? "unknown" : a.ticket }))
+    const hidden = this.s.stepFree ? list.filter(a => !a.access.ok).length : 0
+    if (this.s.stepFree) list = list.filter(a => a.access.ok)
+    return { list, hidden }
+  }
+  // 1 ticket not known-invalid, 2 access ok, 3 same line if extra <= threshold, 4 fastest
+  recommend(list) {
+    const ok = list.filter(a => a.ticket !== "invalid" && a.access.ok)
+    if (!ok.length) return null
+    const same = ok.find(a => a.id === "later" && a.diff <= SAME_LINE_MAX_EXTRA)
+    if (same) return { alt: same, why: "Same line, valid with your pass." }
+    const fastest = [...ok].sort((a, b) => a.diff - b.diff)[0]
+    const sameLine = ALTS[0].diff
+    const why = fastest.ticket === "valid"
+      ? `Fastest option valid with your pass. ${fastest.access.label}. Same line is ${sameLine} min later.`
+      : `Fastest ${fastest.access.label.toLowerCase()} option. We couldn't confirm tickets yet, so check before boarding.`
+    return { alt: fastest, why }
+  }
+
+  // ---------- Render ----------
+  render() {
+    const s = this.s
+    this.offlineTarget.innerHTML = s.offline ? `<div role="status" class="bg-slate-800 px-4 py-2 text-xs text-white">You're offline. Last updated 07:31.</div>` : ""
+    this.screenTarget.innerHTML = s.tab === "home" ? this.homeHTML() : s.tab === "account" ? this.accountHTML() : this.stubHTML(s.tab)
+    this.tabsTarget.innerHTML = ["home", "plan", "tickets", "account"].map(t => `
+      <button data-action="proto#tab" data-proto-tab-param="${t}" ${s.tab === t ? 'aria-current="page"' : ""}
+        class="flex flex-col items-center gap-1 py-3 min-h-12 ${s.tab === t ? "text-blue-700 font-semibold" : "text-slate-600"}">
+        <span aria-hidden="true" class="size-5 rounded-md ${s.tab === t ? "bg-blue-600" : "bg-slate-300"}"></span>${t[0].toUpperCase() + t.slice(1)}
+      </button>`).join("")
+    this.debugTarget.innerHTML = [["Alerts", s.notif], ["Step-free only", s.stepFree ? "on" : "off"], ["Disruption", s.disruption ? s.scenario : "none"], ["On", s.switchedTo || "original"]]
+      .map(([k, v]) => `<dt>${k}</dt><dd class="font-medium text-slate-900">${v}</dd>`).join("")
+  }
+
+  tripCardHTML() {
+    const s = this.s
+    const base = `<p class="text-sm text-slate-600">${TRIP.line}</p><p class="text-lg font-semibold">${TRIP.dep} ${TRIP.from} → ${TRIP.to}</p>`
+    if (s.restored) {
+      const alt = ALTS.find(a => a.id === s.switchedTo)
+      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
+        <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-emerald-800"><span aria-hidden="true">✓</span> Original service is back</h2>
+        <p class="mt-1 text-lg font-semibold">The ${TRIP.dep} from ${TRIP.from} is running again</p>
+        <p class="text-sm text-slate-700">You're currently on the ${alt.title}.</p>
+        <div class="mt-3 flex gap-2">
+          <button data-action="proto#switchBack" class="flex-1 rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800">Switch back</button>
+          <button data-action="proto#stay" class="flex-1 rounded-xl bg-white px-4 py-3 font-semibold ring-1 ring-slate-300">Stay on ${alt.kind === "Bus replacement" ? "bus" : "this journey"}</button>
+        </div></section>`
+    }
+    if (s.switchedTo) {
+      const alt = ALTS.find(a => a.id === s.switchedTo)
+      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-200">
+        <h2 id="trip-h" class="text-sm font-semibold text-blue-800">Switched journey</h2>
+        <p class="mt-1 text-lg font-semibold">${alt.title}</p>
+        <p class="text-sm text-slate-700">Arrives ${alt.arr} · ${alt.legs}</p>
+        <p class="mt-2 text-sm text-slate-600">Original: ${TRIP.dep} ${TRIP.from} → ${TRIP.to} (delayed). We'll tell you if it comes back.</p>
+        <div class="mt-3 flex gap-2">
+          <button data-action="proto#openSheet" class="flex-1 rounded-xl bg-white px-4 py-3 font-semibold ring-1 ring-slate-300">See disruption</button>
+          <button data-action="proto#switchBack" class="flex-1 rounded-xl bg-white px-4 py-3 font-semibold ring-1 ring-slate-300">Switch back</button>
+        </div></section>`
+    }
+    if (s.disruption) {
+      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-300">
+        <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-amber-900"><span aria-hidden="true">⚠</span> Delayed about 25 min</h2>
+        ${base}
+        <p class="mt-1 text-sm text-slate-700">Signal failure at Ashby. Expected to end around ${s.estEnd}.</p>
+        <p class="text-xs text-slate-600">Issued by Tidewater Control at 07:18${s.updatedAt ? ` · Updated ${s.updatedAt}` : ""}</p>
+        <button data-action="proto#openSheet" class="mt-3 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white hover:bg-slate-700">See your options</button>
+      </section>`
+    }
+    return `<section aria-labelledby="trip-h" class="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-emerald-700"><span aria-hidden="true">●</span> On time</h2>
+      ${base}<p class="text-sm text-slate-600">Arrives ${TRIP.arr}</p>
+      ${s.resolved ? `<p class="mt-2 text-xs text-slate-600">Earlier disruption resolved at 08:10.</p>` : ""}</section>`
+  }
+
+  homeHTML() {
+    const s = this.s
+    const banner = s.disruption && !s.switchedTo && !s.restored && s.notif === "inapp"
+      ? `<button data-action="proto#openSheet" class="mb-3 w-full rounded-xl bg-amber-100 px-4 py-3 text-left text-sm ring-1 ring-amber-300"><strong>Your 07:42 is delayed.</strong> See options →</button>` : ""
+    const nudge = s.notif !== "push" && s.disruption
+      ? `<div class="mt-4 rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200"><p class="font-semibold">Get told before you leave home</p>
+         <p class="mt-1 text-slate-600">Turn on push for disruptions to your trips only. No marketing.</p>
+         <button data-action="proto#enablePush" class="mt-2 rounded-lg bg-white px-3 py-2 font-semibold text-blue-700 ring-1 ring-slate-300">Turn on disruption alerts</button></div>` : ""
+    return `<div class="p-4"><h1 class="text-2xl font-bold">Good morning</h1><p class="mb-4 text-slate-600">Your saved trips</p>
+      ${banner}${this.tripCardHTML()}${nudge}
+      <section class="mt-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200"><p class="text-sm text-slate-600">Bus 14</p>
+        <p class="text-lg font-semibold">17:30 Kingsgate Rd → Marlow</p><p class="text-sm text-emerald-700">On time</p></section></div>`
+  }
+
+  accountHTML() {
+    const s = this.s
+    const radio = (v, l, h) => `<label class="flex min-h-12 items-start gap-3 py-2"><input type="radio" name="notif" value="${v}" ${s.notif === v ? "checked" : ""} data-action="proto#setNotif" class="mt-1 size-5 accent-blue-600"><span><span class="font-medium">${l}</span><span class="block text-sm text-slate-600">${h}</span></span></label>`
+    return `<div class="p-4"><h1 class="text-2xl font-bold">Account</h1>
+      <fieldset class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><legend class="px-1 font-semibold">Disruption alerts for my trips</legend>
+        <p class="mb-2 text-sm text-slate-600">Only about your saved and planned trips. Separate from offers.</p>
+        ${radio("push", "Push and in-app", "Tell me as soon as a trip is affected")}
+        ${radio("inapp", "In-app only", "Show it when I open the app")}
+        ${radio("off", "Off", "Only update the trip card")}
+      </fieldset>
+      <div class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><label class="flex min-h-12 items-center justify-between gap-3"><span><span class="font-medium">Offers and news</span><span class="block text-sm text-slate-600">Marketing messages</span></span>
+        <input type="checkbox" role="switch" ${s.marketing ? "checked" : ""} data-action="proto#setMarketing" class="size-6 accent-blue-600"></label></div>
+      <div class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><label class="flex min-h-12 items-center justify-between gap-3"><span><span class="font-medium">Step-free journeys only</span><span class="block text-sm text-slate-600">Hide alternatives with stairs or high-floor buses</span></span>
+        <input type="checkbox" role="switch" ${s.stepFree ? "checked" : ""} data-action="proto#setStepFree" class="size-6 accent-blue-600"></label></div></div>`
+  }
+  stubHTML(t) { return `<div class="p-4"><h1 class="text-2xl font-bold">${t[0].toUpperCase() + t.slice(1)}</h1><p class="mt-2 text-slate-600">Existing tab, unchanged by this feature.</p></div>` }
+
+  // ---------- Push ----------
+  showPush(kind = "disruption") {
+    const text = kind === "restored"
+      ? ["The 07:42 from Marlow is running again", "Switch back or stay on your current journey."]
+      : this.s.scenario === "none"
+        ? ["07:42 Marlow → Kingsgate is delayed", "Signal failure at Ashby. About 25 min late. Looking for alternatives."]
+        : ["07:42 Marlow → Kingsgate is delayed", "Signal failure at Ashby. About 25 min late. See your options."]
+    this.pushTarget.innerHTML = `<button data-action="proto#tapPush" class="drop-enter w-full rounded-2xl bg-white/95 p-3 text-left shadow-lg ring-1 ring-slate-200">
+      <span class="flex items-center gap-2 text-xs text-slate-600"><span aria-hidden="true" class="size-4 rounded bg-blue-600"></span>TIDEWATER · now</span>
+      <span class="mt-1 block font-semibold">${text[0]}</span><span class="block text-sm text-slate-700">${text[1]}</span></button>`
+    this.announce(`Notification: ${text[0]}. ${text[1]}`)
+  }
+  tapPush() { this.pushTarget.innerHTML = ""; this.s.tab = "home"; this.render(); if (this.s.disruption && !this.s.restored) this.openSheet() }
+
+  // ---------- Sheet ----------
+  get isSheetOpen() { return !this.sheetTarget.classList.contains("hidden") }
+  openSheet() {
+    this.lastFocus = document.activeElement
+    this.sheetTarget.classList.remove("hidden"); this.renderSheet(true)
+    this.sheetTarget.querySelector("#sheet-title").focus()
+    this.keyHandler = e => this.trap(e); document.addEventListener("keydown", this.keyHandler)
+  }
+  closeSheet(restoreFocus = true) {
+    this.sheetTarget.classList.add("hidden"); this.sheetTarget.innerHTML = ""
+    if (this.keyHandler) document.removeEventListener("keydown", this.keyHandler)
+    if (restoreFocus) (this.screenTarget.querySelector("#trip-h")?.closest("section")?.querySelector("button") || this.lastFocus)?.focus()
+  }
+  close() { this.closeSheet() }
+  trap(e) {
+    if (e.key === "Escape") return this.closeSheet()
+    if (e.key !== "Tab") return
+    const f = [...this.sheetTarget.querySelectorAll("button:not([disabled]), input:not([disabled]), [tabindex='-1']")]
+    const first = f[0], last = f[f.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+
+  badge(kind, text, icon) {
+    const c = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", bad: "bg-red-50 text-red-800 ring-red-200", warn: "bg-amber-50 text-amber-900 ring-amber-300", neutral: "bg-slate-100 text-slate-700 ring-slate-200" }[kind]
+    return `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${c}"><span aria-hidden="true">${icon}</span>${text}</span>`
+  }
+  ticketBadge(t) {
+    return t === "valid" ? this.badge("ok", "Valid with your pass", "✓")
+      : t === "invalid" ? this.badge("bad", "Not valid with your pass", "✕")
+      : this.badge("warn", "Check ticket before boarding", "?")
+  }
+
+  optionHTML(a, rec) {
+    const sel = (this.s.selected || rec?.alt.id) === a.id
+    return `<label class="block cursor-pointer rounded-xl p-3 ring-1 ${sel ? "ring-2 ring-blue-600 bg-blue-50" : "ring-slate-200"}">
+      <span class="flex items-start gap-3"><input type="radio" name="alt" value="${a.id}" ${sel ? "checked" : ""} data-action="proto#select" class="mt-1 size-5 accent-blue-600">
+      <span class="flex-1"><span class="block text-xs font-medium text-slate-600">${a.kind}</span>
+        <span class="block font-semibold">${a.title}</span>
+        <span class="block text-sm text-slate-700">Arrives ${a.arr} <span class="font-medium">(+${a.diff} min vs. original)</span></span>
+        <span class="block text-xs text-slate-600">${a.legs}</span>
+        <span class="mt-2 flex flex-wrap gap-1">${this.ticketBadge(a.ticket)}${this.badge(a.access.ok ? "neutral" : "warn", a.access.label, a.access.ok ? "♿" : "⚠")}</span>
+      </span></span></label>`
+  }
+
+  renderSheet(enter = false) {
+    const s = this.s
+    const { list, hidden } = this.options
+    const rec = s.scenario === "none" ? null : this.recommend(list)
+    const others = s.scenario === "none" ? [] : list.filter(a => a.id !== rec?.alt.id)
+    const body = s.scenario === "none"
+      ? `<div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200"><p class="font-semibold">No alternatives yet</p>
+          <p class="mt-1 text-sm text-slate-700">We're still looking. We'll update this as soon as there are options. Your trip is expected to restart around ${s.estEnd}.</p></div>`
+      : `${rec ? `<h3 class="mt-1 text-sm font-semibold text-slate-900">Recommended</h3>
+          <p class="mb-2 text-xs text-slate-600">${rec.why}</p>${this.optionHTML(rec.alt, rec)}` : ""}
+         ${others.length ? `<h3 class="mt-4 mb-2 text-sm font-semibold">Other options</h3><div class="space-y-2">${others.map(a => this.optionHTML(a, rec)).join("")}</div>` : ""}
+         ${hidden ? `<p class="mt-2 text-xs text-slate-600">${hidden} option hidden because it isn't step-free. <button data-action="proto#goAccount" class="font-medium text-blue-700 underline">Change</button></p>` : ""}
+         ${s.scenario === "ticketUnknown" ? `<p class="mt-3 text-xs text-slate-600">We couldn't reach ticketing. Validity will show here when it's back.</p>` : ""}`
+    const primary = s.scenario === "none"
+      ? `<button data-action="proto#close" class="w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white">Keep my trip and wait</button>`
+      : `<button data-action="proto#switch" ${s.offline ? "disabled" : ""} class="w-full rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-600">${s.offline ? "Can't switch while offline" : "Switch to this journey"}</button>
+         <button data-action="proto#close" class="mt-2 w-full rounded-xl px-4 py-3 font-semibold text-slate-900 ring-1 ring-slate-300">Keep my original trip</button>`
+    this.sheetTarget.innerHTML = `
+      <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 max-h-[88%] overflow-y-auto rounded-t-3xl bg-white p-5 pb-6 shadow-2xl">
+        <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="sheet-title" tabindex="-1" class="text-xl font-bold">Your 07:42 is delayed about 25 min</h2>
+          <button data-action="proto#close" aria-label="Close" class="-mr-2 -mt-1 size-11 rounded-full text-2xl text-slate-600 hover:bg-slate-100">×</button>
+        </div>
+        <p class="mt-1 text-sm text-slate-700">Signal failure at Ashby · ${TRIP.from} → ${TRIP.to}, ${TRIP.line}</p>
+        <p class="mt-1 text-xs text-slate-600">Issued by Tidewater Control at 07:18${s.updatedAt ? ` · <strong>Updated ${s.updatedAt}</strong>` : ""} · Expected to end around ${s.estEnd}</p>
+        <div class="mt-4">${body}</div>
+        <div class="mt-5">${primary}</div>
+      </div>`
+  }
+
+  select(e) { this.s.selected = e.target.value; this.renderSheet(); this.sheetTarget.querySelector(`input[value="${e.target.value}"]`).focus() }
+
+  // ---------- Switching ----------
+  switch() {
+    const { list } = this.options
+    const id = this.s.selected || this.recommend(list)?.alt.id
+    const alt = ALTS.find(a => a.id === id)
+    this.s.switchedTo = id; this.s.selected = null
+    this.closeSheet(false); this.render()
+    this.toast(`Switched to the ${alt.title}.`, true)
+    this.screenTarget.querySelector("#trip-h")?.closest("section")?.querySelector("button")?.focus()
+  }
+  undo() { this.s.switchedTo = null; this.render(); this.toast("Back on your original trip.") }
+  switchBack() { this.s.switchedTo = null; if (this.s.restored) { this.s.restored = false; this.s.disruption = null; this.s.resolved = true } this.render(); this.toast(`Back on the ${TRIP.dep} from ${TRIP.from}.`) }
+  stay() { this.s.restored = false; this.s.disruption = null; this.render(); this.toast("Staying on your current journey.") }
+
+  toast(msg, undo = false) {
+    clearTimeout(this.toastTimer)
+    this.toastTarget.innerHTML = `<div role="status" class="flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg"
+      data-action="mouseenter->proto#holdToast mouseleave->proto#releaseToast focusin->proto#holdToast focusout->proto#releaseToast">
+      <span>${msg}</span>${undo ? `<button data-action="proto#undo" class="min-h-11 rounded-lg px-3 font-semibold text-blue-300 underline">Undo</button>` : ""}</div>`
+    this.releaseToast()
+  }
+  holdToast() { clearTimeout(this.toastTimer) }
+  releaseToast() { clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toastTarget.innerHTML = "", 8000) }
+
+  // ---------- Settings / nav ----------
+  tab({ params: { tab } }) { this.s.tab = tab; this.render() }
+  goAccount() { this.closeSheet(false); this.s.tab = "account"; this.render() }
+  setNotif(e) { this.s.notif = e.target.value; this.render(); this.screenTarget.querySelector(`input[value="${e.target.value}"]`).focus() }
+  setMarketing(e) { this.s.marketing = e.target.checked; this.render() }
+  setStepFree(e) { this.s.stepFree = e.target.checked; this.render() }
+  enablePush() { this.s.notif = "push"; this.render(); this.toast("Disruption alerts are on. Marketing stays off.") }
+
+  announce(msg) { this.liveTarget.textContent = ""; setTimeout(() => this.liveTarget.textContent = msg, 50) }
+}
+
+const app = Application.start()
+app.register("proto", ProtoController)
+</script>
+</body>
+</html>
