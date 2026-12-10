@@ -91,6 +91,7 @@ const P = {
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8Z" fill="currentColor" stroke="none"/>',
   walk: '<circle cx="13" cy="4" r="1.5"/><path d="m9 21 2-6 3 3v3"/><path d="M7 12l3-4h4l2 4 2 1"/><path d="m10 8-1 6"/>',
+  chevronRight: '<path d="m9 6 6 6-6 6"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 }
@@ -232,11 +233,11 @@ class ProtoController extends Controller {
     if (s.disruption) {
       const rec = s.scenario === "none" ? null : this.recommend(this.options.list)
       const preview = rec
-        ? `<div class="mt-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
-             <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Best option now</p>
-             <div class="mt-2 flex items-center justify-between gap-3">${this.lineLabel(rec.alt.line)}<span class="text-xs font-semibold tabular-nums text-slate-700">+${rec.alt.diff} min</span></div>
-             <p class="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight tabular-nums">${rec.alt.dep}<span class="text-slate-400" aria-label="to">→</span>${rec.alt.arr}</p>
-             <div class="mt-2 flex flex-wrap gap-1.5">${this.ticketBadge(rec.alt.ticket)}${this.badge("neutral", rec.alt.access.label, "access")}</div></div>`
+        ? `<button data-action="proto#openBest" class="group mt-4 block w-full rounded-2xl bg-slate-50 p-3 text-left ring-1 ring-slate-200 hover:bg-slate-100">
+             <span class="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-600">Best option now${icon("chevronRight", "size-4 text-slate-400 group-hover:text-slate-600")}</span>
+             <span class="mt-2 flex items-center justify-between gap-3">${this.lineLabel(rec.alt.line)}<span class="text-xs font-semibold tabular-nums text-slate-700">+${rec.alt.diff} min</span></span>
+             <span class="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight tabular-nums">${rec.alt.dep}<span class="text-slate-400" aria-label="to">→</span>${rec.alt.arr}</span>
+             <span class="mt-2 flex flex-wrap gap-1.5">${this.ticketBadge(rec.alt.ticket)}${this.badge("neutral", rec.alt.access.label, "access")}</span></button>`
         : `<div class="mt-4 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">Looking for alternatives. We'll update this card.</div>`
       return card(`${this.band("amber", "alert", `<span id="trip-h">Delayed about 25 min</span>`)}
         <div class="p-4">${this.lineLabel("coastal")}
@@ -305,6 +306,12 @@ class ProtoController extends Controller {
 
   // ---------- Sheet ----------
   get isSheetOpen() { return !this.sheetTarget.classList.contains("hidden") }
+  openBest() {
+    this.openSheet()
+    this.s.selected = this.recommend(this.options.list)?.alt.id
+    this.s.step = "confirm"; this.renderSheet(false, "")
+    this.sheetTarget.querySelector("#sheet-title").focus()
+  }
   openSheet() {
     this.lastFocus = document.activeElement
     this.s.step = "list"
@@ -337,21 +344,28 @@ class ProtoController extends Controller {
       : this.badge("warn", "Check ticket before boarding", "help")
   }
 
-  optionHTML(a, rec) {
-    const sel = (this.s.selected || rec?.alt.id) === a.id
-    const isRec = rec?.alt.id === a.id
-    return `<label class="block cursor-pointer overflow-hidden rounded-2xl transition ${sel ? "bg-blue-50 ring-2 ring-blue-700" : "bg-white ring-1 ring-slate-200 hover:ring-slate-400"}">
-      ${isRec ? `<span class="flex items-center gap-1.5 bg-blue-700 px-4 py-1.5 text-xs font-semibold text-white">${icon("star", "size-3.5")}Recommended</span>` : ""}
-      <span class="flex items-start gap-3 p-4">
-        <input type="radio" name="alt" value="${a.id}" ${sel ? "checked" : ""} data-action="proto#select" class="mt-1 size-5 accent-blue-700">
-        <span class="min-w-0 flex-1">
-          <span class="flex items-center justify-between gap-2">${this.lineLabel(a.line)}
-            <span class="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">+${a.diff} min</span></span>
-          <span class="mt-2 flex items-baseline gap-2 text-xl font-semibold tracking-tight tabular-nums">${a.dep}<span class="text-slate-400" aria-label="to">→</span>${a.arr}</span>
-          <span class="block text-sm text-slate-600">${a.kind} · ${a.legs}</span>
-          ${isRec ? `<span class="mt-1 block text-sm font-medium text-blue-900">${rec.why}.</span>` : ""}
-          <span class="mt-3 flex flex-wrap gap-1.5">${this.ticketBadge(a.ticket)}${this.badge(a.access.ok ? "neutral" : "warn", a.access.label, a.access.ok ? "access" : "stairs")}</span>
-        </span></span></label>`
+  rowHTML(a) {
+    const t = { valid: ["text-emerald-700", "check", "Pass valid"], invalid: ["text-red-700", "x", "Pass not valid"], unknown: ["text-amber-800", "help", "Check ticket"] }[a.ticket]
+    return `<li><button data-action="proto#pick" data-proto-id-param="${a.id}" class="group flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-100">
+      ${this.chip(a.line)}
+      <span class="min-w-0 flex-1">
+        <span class="flex items-baseline justify-between gap-2">
+          <span class="text-[17px] font-semibold tabular-nums">${a.dep} – ${a.arr}</span>
+          <span class="text-sm tabular-nums text-slate-600">+${a.diff} min</span>
+        </span>
+        <span class="block text-sm text-slate-700">${a.short}${a.id === "later" ? ", same line" : ""}</span>
+        <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-600">
+          <span class="inline-flex items-center gap-0.5 font-medium ${t[0]}">${icon(t[1], "size-3.5")}${t[2]}</span><span aria-hidden="true">·</span>
+          <span class="inline-flex items-center gap-0.5 ${a.access.ok ? "" : "font-medium text-amber-800"}">${icon(a.access.ok ? "access" : "stairs", "size-3.5")}${a.access.ok ? a.access.label : "Stairs"}</span>
+        </span>
+      </span>
+      ${icon("chevronRight", "size-5 text-slate-400 group-hover:text-slate-600")}
+    </button></li>`
+  }
+  group(title, rows, foot = "") {
+    return `<h3 class="mt-6 mb-1.5 px-4 text-[13px] font-medium uppercase tracking-wide text-slate-500">${title}</h3>
+      <ul class="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">${rows}</ul>
+      ${foot ? `<p class="mt-1.5 px-4 text-[13px] text-slate-600">${foot}</p>` : ""}`
   }
 
   renderSheet(enter = false, anim = "") {
@@ -359,18 +373,17 @@ class ProtoController extends Controller {
     if (s.step === "confirm") return this.renderConfirm(anim)
     const { list, hidden } = this.options
     const rec = s.scenario === "none" ? null : this.recommend(list)
-    const ordered = s.scenario === "none" ? [] : [rec?.alt, ...list.filter(a => a.id !== rec?.alt.id)].filter(Boolean)
+    const others = s.scenario === "none" ? [] : list.filter(a => a.id !== rec?.alt.id)
+    const notes = [hidden ? `${hidden} option hidden because it isn't step-free. <button data-action="proto#goAccount" class="font-medium text-blue-700">Change</button>` : "",
+      s.scenario === "ticketUnknown" ? "We couldn't reach ticketing. Validity will update when it's back." : ""].filter(Boolean).map(n => `<span class="block">${n}</span>`).join("")
     const body = s.scenario === "none"
-      ? `<div class="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200"><p class="flex items-center gap-2 font-semibold">${icon("clock")}No alternatives yet</p>
+      ? `<div class="mt-6 rounded-2xl bg-white p-4 ring-1 ring-slate-200"><p class="flex items-center gap-2 font-semibold">${icon("clock")}No alternatives yet</p>
           <p class="mt-1 text-sm text-slate-700">We're still looking and will update this as soon as there are options. Your line is expected to restart around ${s.estEnd}.</p></div>`
-      : `<div class="mb-3 flex items-baseline justify-between"><h3 class="font-semibold">Choose an alternative</h3><span class="text-xs text-slate-600">${ordered.length} option${ordered.length === 1 ? "" : "s"}</span></div>
-         <div class="space-y-3" role="radiogroup" aria-label="Alternative journeys">${ordered.map(a => this.optionHTML(a, rec)).join("")}</div>
-         ${hidden ? `<p class="mt-3 text-xs text-slate-600">${hidden} option hidden because it isn't step-free. <button data-action="proto#goAccount" class="font-semibold text-blue-700 underline underline-offset-2">Change</button></p>` : ""}
-         ${s.scenario === "ticketUnknown" ? `<p class="mt-3 flex items-start gap-1.5 text-xs text-slate-600">${icon("help", "size-3.5 mt-px")}We couldn't reach ticketing. Validity will appear here when it's back.</p>` : ""}`
+      : `${rec ? this.group("Recommended", this.rowHTML(rec.alt), rec.why + ".") : ""}
+         ${others.length ? this.group("Other options", others.map(a => this.rowHTML(a)).join(""), notes) : (notes ? `<p class="mt-2 px-4 text-[13px] text-slate-600">${notes}</p>` : "")}`
     const primary = s.scenario === "none"
       ? `<button data-action="proto#close" class="w-full ${PRIMARY}">Keep my trip and wait</button>`
-      : `<button data-action="proto#switch" ${s.offline ? "disabled" : ""} class="w-full ${PRIMARY} disabled:bg-slate-200 disabled:text-slate-600">${s.offline ? "Can't switch while offline" : "Switch to this journey"}</button>
-         <button data-action="proto#close" class="mt-2 w-full ${SECONDARY}">Keep my original trip</button>`
+      : `<button data-action="proto#close" class="w-full ${SECONDARY}">Keep my original trip</button>`
     this.sheetTarget.innerHTML = `
       <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
       <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 flex h-[92%] flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl">
@@ -379,7 +392,7 @@ class ProtoController extends Controller {
           <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
           <div class="flex items-start justify-between gap-3">
             <div>${this.lineLabel("coastal", ` · ${TRIP.from} → ${TRIP.to}`)}
-              <h2 id="sheet-title" tabindex="-1" class="mt-2 text-2xl font-bold tracking-tight">Your 07:42 is delayed about 25 min</h2>
+              <h2 id="sheet-title" tabindex="-1" class="focus:outline-none mt-2 text-2xl font-bold tracking-tight">Your 07:42 is delayed about 25 min</h2>
               <p class="mt-1 text-slate-700">Signal failure at Ashby.</p></div>
             <button data-action="proto#close" aria-label="Close" class="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200">${icon("x", "size-5")}</button>
           </div>
@@ -388,7 +401,7 @@ class ProtoController extends Controller {
             <div class="bg-white p-3"><dt class="text-xs text-slate-600">Expected to end</dt><dd class="font-semibold tabular-nums">around ${s.estEnd}</dd></div>
           </dl>
           <div class="mt-2">${this.source()}</div>
-          <div class="mt-6">${body}</div>
+          ${body}
         </div>
         <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">${primary}</div>
         </div>
@@ -429,8 +442,8 @@ class ProtoController extends Controller {
           <button data-action="proto#close" aria-label="Close" class="grid size-11 place-items-center rounded-full text-slate-600 hover:bg-slate-200">${icon("x", "size-5")}</button>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-          ${this.lineLabel(a.line)}
-          <h2 id="sheet-title" tabindex="-1" class="mt-2 text-2xl font-bold tracking-tight">Switch to the ${a.dep} ${a.short.toLowerCase().replace("coastal line", "Coastal Line").replace("harbour line", "Harbour Line")}?</h2>
+          <div class="flex items-center gap-2">${this.lineLabel(a.line)}${this.recommend(list)?.alt.id === a.id ? `<span class="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">${icon("star", "size-3")}Recommended</span>` : ""}</div>
+          <h2 id="sheet-title" tabindex="-1" class="focus:outline-none mt-2 text-2xl font-bold tracking-tight">Switch to the ${a.dep} ${a.short.toLowerCase().replace("coastal line", "Coastal Line").replace("harbour line", "Harbour Line")}?</h2>
           <dl class="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-slate-200 text-sm ring-1 ring-slate-200">
             <div class="bg-white p-3"><dt class="text-xs text-slate-600">Leave</dt><dd class="font-semibold tabular-nums">${a.dep}</dd></div>
             <div class="bg-white p-3"><dt class="text-xs text-slate-600">Arrive</dt><dd class="font-semibold tabular-nums">${a.arr}</dd></div>
@@ -444,7 +457,6 @@ class ProtoController extends Controller {
         </div>
         <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">
           <button data-action="proto#confirm" ${s.offline ? "disabled" : ""} class="w-full ${PRIMARY} disabled:bg-slate-200 disabled:text-slate-600">${s.offline ? "Can't switch while offline" : "Confirm switch"}</button>
-          <button data-action="proto#back" class="mt-2 w-full ${SECONDARY}">Back to options</button>
         </div>
         </div>
       </div>`
@@ -453,6 +465,7 @@ class ProtoController extends Controller {
   select(e) { this.s.selected = e.target.value; this.renderSheet(); this.sheetTarget.querySelector(`input[value="${e.target.value}"]`).focus() }
 
   // ---------- Switching ----------
+  pick({ params: { id } }) { this.lastRow = id; this.s.selected = id; this.switch() }
   switch() {
     this.s.selected = this.s.selected || this.recommend(this.options.list)?.alt.id
     this.s.step = "confirm"; this.renderSheet(false, "push-in")
@@ -460,9 +473,9 @@ class ProtoController extends Controller {
     this.announce("Confirm switch")
   }
   back() {
-    const sel = this.s.selected
+    const sel = this.s.selected; this.s.selected = null
     this.s.step = "list"; this.renderSheet(false, "pop-in")
-    this.sheetTarget.querySelector(`input[value="${sel}"]`)?.focus()
+    this.sheetTarget.querySelector(`[data-proto-id-param="${sel}"]`)?.focus()
   }
   confirm() {
     const { list } = this.options
