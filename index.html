@@ -36,20 +36,25 @@
   </div>
 
   <!-- Prototype controls (not part of the app) -->
-  <aside class="w-full max-w-sm lg:w-80 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 text-sm">
-    <h2 class="text-base font-semibold">Prototype controls</h2>
-    <p class="mt-1 text-slate-600">Simulate events the app would receive. Invented data.</p>
-    <div class="mt-4 space-y-2">
-      <button class="w-full rounded-lg bg-slate-900 px-3 py-2 text-left font-medium text-white hover:bg-slate-700" data-action="proto#publish" data-proto-scenario-param="ready">1. Disruption published (alternatives ready)</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#publish" data-proto-scenario-param="none">Disruption, no alternatives yet</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#publish" data-proto-scenario-param="ticketUnknown">Disruption, ticketing unavailable</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#update">Disruption updated (end time later)</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#restore">Original service restored</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#toggleOffline">Toggle offline</button>
-      <button class="w-full rounded-lg bg-white px-3 py-2 text-left text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50" data-action="proto#reset">Reset</button>
+  <aside aria-label="Prototype controls" class="w-full max-w-sm lg:sticky lg:top-10 lg:w-80 overflow-hidden rounded-2xl bg-white text-sm shadow-sm ring-1 ring-slate-200">
+    <div class="border-b border-slate-200 px-4 py-3">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Prototype controls</p>
+      <p class="mt-0.5 text-slate-600">Simulate events from the disruption feed.</p>
     </div>
-    <p class="mt-4 text-slate-600">Notification and step-free settings live in the app's <strong>Account</strong> tab.</p>
-    <dl class="mt-4 grid grid-cols-2 gap-y-1 text-xs text-slate-600" data-proto-target="debug"></dl>
+    <div class="p-2">
+      <p class="px-3 pt-2 pb-1 text-xs font-semibold text-slate-500">Start a disruption</p>
+      <button data-action="proto#publish" data-proto-scenario-param="ready" class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">Alternatives ready</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">Happy path</span></button>
+      <button data-action="proto#publish" data-proto-scenario-param="none" class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">No alternatives yet</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">Empty</span></button>
+      <button data-action="proto#publish" data-proto-scenario-param="ticketUnknown" class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">Ticketing down</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">Error</span></button>
+      <p class="mt-2 border-t border-slate-100 px-3 pt-3 pb-1 text-xs font-semibold text-slate-500">Then</p>
+      <button data-action="proto#update"  class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">Update end time</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">08:30 → 08:50</span></button>
+      <button data-action="proto#restore"  class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">Restore service</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">Line back</span></button>
+      <button data-action="proto#toggleOffline"  class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"><span class="flex-1 truncate font-medium text-slate-900">Go offline / online</span><span class="shrink-0 text-xs text-slate-500 group-hover:text-slate-700">Toggle</span></button>
+    </div>
+    <div class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+      <dl class="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-xs text-slate-500" data-proto-target="debug"></dl>
+      <button data-action="proto#reset" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-white">Reset</button>
+    </div>
   </aside>
 </div>
 
@@ -60,11 +65,11 @@ const { Application, Controller } = Stimulus
 const TRIP = { dep: "07:42", from: "Marlow", to: "Kingsgate", line: "Coastal Line", arr: "08:22", ticket: "Monthly pass · Coastal zones" }
 
 const ALTS = [
-  { id: "later", kind: "Later departure, same line", title: "08:02 Coastal Line", dep: "08:02", arr: "08:44", diff: 22,
-    ticket: "valid", access: { ok: true, label: "Step-free" }, legs: "Marlow → Kingsgate, direct" },
-  { id: "bus", kind: "Bus replacement", title: "07:55 Replacement bus R12", dep: "07:55", arr: "08:34", diff: 12,
-    ticket: "valid", access: { ok: true, label: "Low floor" }, legs: "Stop B outside Marlow station → Kingsgate Rd" },
-  { id: "harbour", kind: "Other line", title: "07:50 Harbour Line", dep: "07:50", arr: "08:30", diff: 8,
+  { id: "later", kind: "Later departure, same line", title: "08:02 Coastal Line", short: "Coastal Line", line: "coastal", fromShort: "Marlow", dep: "08:02", arr: "08:44", diff: 22,
+    ticket: "valid", access: { ok: true, label: "Step-free" }, legs: "Direct, same platform" },
+  { id: "bus", kind: "Bus replacement", title: "07:55 Replacement bus R12", short: "Replacement bus", line: "r12", fromShort: "Marlow stop B", dep: "07:55", arr: "08:34", diff: 12,
+    ticket: "valid", access: { ok: true, label: "Low floor" }, legs: "From stop B outside the station" },
+  { id: "harbour", kind: "Other line", title: "07:50 Harbour Line", short: "Harbour Line", line: "harbour", fromShort: "Marlow", dep: "07:50", arr: "08:30", diff: 8,
     ticket: "invalid", access: { ok: false, label: "Stairs at Ashby Junction" }, legs: "Change at Ashby Junction (4 min)" },
 ]
 const P = {
@@ -80,6 +85,7 @@ const P = {
   stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8Z" fill="currentColor" stroke="none"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 }
 const icon = (n, c = "size-4") => `<svg aria-hidden="true" class="${c} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`
@@ -87,6 +93,12 @@ const BTN = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl p
 const PRIMARY = `${BTN} bg-blue-700 text-white hover:bg-blue-800`
 const SECONDARY = `${BTN} bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50`
 
+const LINES = {
+  coastal: { code: "CL", name: "Coastal Line", bg: "bg-sky-700" },
+  harbour: { code: "HL", name: "Harbour Line", bg: "bg-violet-700" },
+  r12: { code: "R12", name: "Replacement bus", bg: "bg-rose-700" },
+  bus14: { code: "14", name: "Bus 14", bg: "bg-orange-700" },
+}
 const SAME_LINE_MAX_EXTRA = 20 // minutes. Placeholder threshold, owned by product.
 
 const initial = () => ({
@@ -134,12 +146,11 @@ class ProtoController extends Controller {
     const ok = list.filter(a => a.ticket !== "invalid" && a.access.ok)
     if (!ok.length) return null
     const same = ok.find(a => a.id === "later" && a.diff <= SAME_LINE_MAX_EXTRA)
-    if (same) return { alt: same, why: "Same line, valid with your pass." }
+    if (same) return { alt: same, why: "Same line, valid with your pass" }
     const fastest = [...ok].sort((a, b) => a.diff - b.diff)[0]
-    const sameLine = ALTS[0].diff
     const why = fastest.ticket === "valid"
-      ? `Fastest option valid with your pass. ${fastest.access.label}. Same line is ${sameLine} min later.`
-      : `Fastest ${fastest.access.label.toLowerCase()} option. We couldn't confirm tickets yet, so check before boarding.`
+      ? `Fastest that's valid with your pass`
+      : `Fastest ${fastest.access.label.toLowerCase()} option`
     return { alt: fastest, why }
   }
 
@@ -150,84 +161,118 @@ class ProtoController extends Controller {
     this.screenTarget.innerHTML = s.tab === "home" ? this.homeHTML() : s.tab === "account" ? this.accountHTML() : this.stubHTML(s.tab)
     this.tabsTarget.innerHTML = ["home", "plan", "tickets", "account"].map(t => `
       <button data-action="proto#tab" data-proto-tab-param="${t}" ${s.tab === t ? 'aria-current="page"' : ""}
-        class="flex flex-col items-center gap-1 pt-2 pb-3 min-h-14 ${s.tab === t ? "text-blue-700 font-semibold" : "text-slate-500 hover:text-slate-700"}">
-        ${icon(t, "size-6")}${t[0].toUpperCase() + t.slice(1)}
+        class="flex flex-col items-center gap-1 pt-2 pb-3 min-h-14 ${s.tab === t ? "text-blue-800 font-semibold" : "text-slate-600 hover:text-slate-900"}">
+        <span class="grid h-8 w-14 place-items-center rounded-full ${s.tab === t ? "bg-blue-100" : ""}">${icon(t, "size-6")}</span>${t[0].toUpperCase() + t.slice(1)}
       </button>`).join("")
-    this.debugTarget.innerHTML = [["Alerts", s.notif], ["Step-free only", s.stepFree ? "on" : "off"], ["Disruption", s.disruption ? s.scenario : "none"], ["On", s.switchedTo || "original"]]
-      .map(([k, v]) => `<dt>${k}</dt><dd class="font-medium text-slate-900">${v}</dd>`).join("")
+    this.debugTarget.innerHTML = [["Alerts", s.notif], ["Step-free", s.stepFree ? "on" : "off"], ["Journey", s.switchedTo ? "switched" : "original"]]
+      .map(([k, v]) => `<dt>${k}</dt><dd class="font-medium text-slate-800">${v}</dd>`).join("")
+  }
+
+  // ---------- Building blocks ----------
+  chip(l) { const L = LINES[l]; return `<span class="inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-bold text-white ${L.bg}" aria-hidden="true">${L.code}</span>` }
+  lineLabel(l, extra = "") { return `<span class="flex items-center gap-2 text-sm font-medium text-slate-700">${this.chip(l)}${LINES[l].name}${extra}</span>` }
+  rail({ dep, from, arr, to, was = null, tone = "slate" }) {
+    const arrCls = was ? (tone === "amber" ? "text-amber-800" : "text-slate-900") : "text-slate-900"
+    return `<div class="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-3">
+      <div><p class="text-2xl font-semibold tracking-tight tabular-nums">${dep}</p><p class="text-sm text-slate-600">${from}</p></div>
+      <div class="flex items-center gap-1 self-start pt-4" aria-hidden="true"><span class="size-2 rounded-full ring-2 ring-slate-400"></span><span class="h-px flex-1 border-t-2 border-dashed border-slate-300"></span><span class="size-2 rounded-full bg-slate-400"></span></div>
+      <div class="text-right"><p class="text-2xl font-semibold tracking-tight tabular-nums ${arrCls}">${was ? `<span class="sr-only">now about </span>~` : ""}${arr}</p>
+        <p class="text-sm text-slate-600">${was ? `<s class="tabular-nums" aria-label="was ${was}">${was}</s> · ` : ""}${to}</p></div></div>`
+  }
+  band(tone, ic, text) {
+    const c = { amber: "bg-amber-100 text-amber-900", blue: "bg-blue-100 text-blue-900", emerald: "bg-emerald-100 text-emerald-900" }[tone]
+    return `<div class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold ${c}">${icon(ic)}${text}</div>`
+  }
+  source() {
+    return `<p class="flex items-center gap-1.5 text-xs text-slate-600">${icon("clock", "size-3.5")}Issued by Tidewater Control at 07:18${this.s.updatedAt ? ` · <strong class="font-semibold text-slate-800">Updated ${this.s.updatedAt}</strong>` : ""}</p>`
   }
 
   tripCardHTML() {
     const s = this.s
-    const base = `<p class="text-sm text-slate-600">${TRIP.line}</p><p class="text-lg font-semibold">${TRIP.dep} ${TRIP.from} → ${TRIP.to}</p>`
+    const card = (inner, ring = "ring-slate-200") => `<section aria-labelledby="trip-h" class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ${ring}">${inner}</section>`
     if (s.restored) {
       const alt = ALTS.find(a => a.id === s.switchedTo)
-      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
-        <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-emerald-800">${icon("check")} Original service is back</h2>
-        <p class="mt-1 text-lg font-semibold">The ${TRIP.dep} from ${TRIP.from} is running again</p>
-        <p class="text-sm text-slate-700">You're currently on the ${alt.title}.</p>
-        <div class="mt-3 flex gap-2">
-          <button data-action="proto#switchBack" class="flex-1 ${PRIMARY}">Switch back</button>
-          <button data-action="proto#stay" class="flex-1 ${SECONDARY}">Stay on ${alt.kind === "Bus replacement" ? "bus" : "this journey"}</button>
-        </div></section>`
+      return card(`${this.band("emerald", "check", `<span id="trip-h">Original service is back</span>`)}
+        <div class="p-4">${this.lineLabel("coastal")}
+          ${this.rail({ dep: TRIP.dep, from: TRIP.from, arr: TRIP.arr, to: TRIP.to })}
+          <p class="mt-3 text-sm text-slate-700">You're on the ${alt.title}. Switch back if the ${TRIP.dep} still works for you.</p>
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            <button data-action="proto#switchBack" class="${PRIMARY}">Switch back</button>
+            <button data-action="proto#stay" class="${SECONDARY}">Stay on ${alt.kind === "Bus replacement" ? "bus" : "this journey"}</button>
+          </div></div>`, "ring-emerald-200")
     }
     if (s.switchedTo) {
       const alt = ALTS.find(a => a.id === s.switchedTo)
-      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-200">
-        <h2 id="trip-h" class="text-sm font-semibold text-blue-800">Switched journey</h2>
-        <p class="mt-1 text-lg font-semibold">${alt.title}</p>
-        <p class="text-sm text-slate-700">Arrives ${alt.arr} · ${alt.legs}</p>
-        <p class="mt-2 text-sm text-slate-600">Original: ${TRIP.dep} ${TRIP.from} → ${TRIP.to} (delayed). We'll tell you if it comes back.</p>
-        <div class="mt-3 flex gap-2">
-          <button data-action="proto#openSheet" class="flex-1 ${SECONDARY}">See disruption</button>
-          <button data-action="proto#switchBack" class="flex-1 ${SECONDARY}">Switch back</button>
-        </div></section>`
+      return card(`${this.band("blue", "check", `<span id="trip-h">You switched journeys</span>`)}
+        <div class="p-4">${this.lineLabel(alt.line)}
+          ${this.rail({ dep: alt.dep, from: alt.fromShort, arr: alt.arr, to: TRIP.to })}
+          <p class="mt-2 text-sm text-slate-600">${alt.legs}</p>
+          <div class="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 py-2 pr-2 pl-3 ring-1 ring-slate-200">
+            <p class="text-sm text-slate-700"><span class="font-semibold text-slate-900">Original ${TRIP.dep}</span> still delayed</p>
+            <button data-action="proto#switchBack" class="min-h-11 shrink-0 rounded-lg bg-white px-3 text-sm font-semibold text-blue-700 ring-1 ring-slate-300 hover:bg-slate-50">Switch back</button>
+          </div>
+          <p class="mt-2 text-xs text-slate-600">We'll tell you if the ${TRIP.dep} comes back.</p>
+          <button data-action="proto#openSheet" class="mt-2 w-full ${SECONDARY}">See disruption details</button></div>`, "ring-blue-200")
     }
     if (s.disruption) {
-      return `<section aria-labelledby="trip-h" class="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-300">
-        <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-amber-900">${icon("alert")} Delayed about 25 min</h2>
-        ${base}
-        <p class="mt-1 text-sm text-slate-700">Signal failure at Ashby. Expected to end around ${s.estEnd}.</p>
-        <p class="text-xs text-slate-600">Issued by Tidewater Control at 07:18${s.updatedAt ? ` · Updated ${s.updatedAt}` : ""}</p>
-        <button data-action="proto#openSheet" class="mt-4 w-full ${PRIMARY}">See your options ${icon("arrow")}</button>
-      </section>`
+      const rec = s.scenario === "none" ? null : this.recommend(this.options.list)
+      const preview = rec
+        ? `<div class="mt-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+             <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Best option now</p>
+             <div class="mt-2 flex items-center justify-between gap-3">${this.lineLabel(rec.alt.line)}<span class="text-xs font-semibold tabular-nums text-slate-700">+${rec.alt.diff} min</span></div>
+             <p class="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight tabular-nums">${rec.alt.dep}<span class="text-slate-400" aria-label="to">→</span>${rec.alt.arr}</p>
+             <div class="mt-2 flex flex-wrap gap-1.5">${this.ticketBadge(rec.alt.ticket)}${this.badge("neutral", rec.alt.access.label, "access")}</div></div>`
+        : `<div class="mt-4 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">Looking for alternatives. We'll update this card.</div>`
+      return card(`${this.band("amber", "alert", `<span id="trip-h">Delayed about 25 min</span>`)}
+        <div class="p-4">${this.lineLabel("coastal")}
+          ${this.rail({ dep: TRIP.dep, from: TRIP.from, arr: "08:47", was: TRIP.arr, to: TRIP.to, tone: "amber" })}
+          <p class="mt-3 text-sm text-slate-700">Signal failure at Ashby. Expected to end around ${s.estEnd}.</p>
+          ${preview}
+          <button data-action="proto#openSheet" class="mt-4 w-full ${PRIMARY}">${rec ? "See all options" : "See details"} ${icon("arrow")}</button>
+          <div class="mt-3">${this.source()}</div></div>`, "ring-amber-300")
     }
-    return `<section aria-labelledby="trip-h" class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <h2 id="trip-h" class="flex items-center gap-2 text-sm font-semibold text-emerald-700">${icon("dot", "size-3")} On time</h2>
-      ${base}<p class="text-sm text-slate-600">Arrives ${TRIP.arr}</p>
-      ${s.resolved ? `<p class="mt-2 text-xs text-slate-600">Earlier disruption resolved at 08:10.</p>` : ""}</section>`
+    return card(`<div class="p-4"><div class="flex items-center justify-between">${this.lineLabel("coastal")}
+        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">${icon("dot", "size-2.5")}<span id="trip-h">On time</span></span></div>
+        ${this.rail({ dep: TRIP.dep, from: TRIP.from, arr: TRIP.arr, to: TRIP.to })}
+        ${s.resolved ? `<p class="mt-3 text-xs text-slate-600">Earlier disruption resolved at 08:10.</p>` : ""}</div>`)
   }
 
   homeHTML() {
     const s = this.s
     const banner = s.disruption && !s.switchedTo && !s.restored && s.notif === "inapp"
-      ? `<button data-action="proto#openSheet" class="mb-3 w-full rounded-xl bg-amber-100 px-4 py-3 text-left text-sm ring-1 ring-amber-300"><strong>Your 07:42 is delayed.</strong> See options →</button>` : ""
+      ? `<button data-action="proto#openSheet" class="mb-3 flex w-full items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-left text-sm ring-1 ring-amber-300">${icon("alert", "size-5 text-amber-800")}<span class="flex-1"><strong>Your 07:42 is delayed.</strong> See your options</span>${icon("arrow")}</button>` : ""
     const nudge = s.notif !== "push" && s.disruption
-      ? `<div class="mt-4 rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200"><p class="font-semibold">Get told before you leave home</p>
-         <p class="mt-1 text-slate-600">Turn on push for disruptions to your trips only. No marketing.</p>
-         <button data-action="proto#enablePush" class="mt-2 rounded-lg bg-white px-3 py-2 font-semibold text-blue-700 ring-1 ring-slate-300">Turn on disruption alerts</button></div>` : ""
-    return `<div class="p-4"><h1 class="text-2xl font-bold">Good morning</h1><p class="mb-4 text-slate-600">Your saved trips</p>
+      ? `<div class="mt-3 rounded-3xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200"><p class="font-semibold">Hear about it before you leave home</p>
+         <p class="mt-1 text-slate-600">Push alerts for your saved trips only. Separate from offers.</p>
+         <button data-action="proto#enablePush" class="mt-3 ${SECONDARY} min-h-11 text-sm text-blue-700">Turn on disruption alerts</button></div>` : ""
+    return `<div class="px-4 pt-2 pb-6">
+      <p class="text-sm font-medium text-slate-600">Thursday 10 December</p>
+      <h1 class="text-3xl font-bold tracking-tight">Good morning</h1>
+      <h2 class="mt-6 mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Saved trips</h2>
       ${banner}${this.tripCardHTML()}${nudge}
-      <section class="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"><p class="text-sm text-slate-600">Bus 14</p>
-        <p class="text-lg font-semibold">17:30 Kingsgate Rd → Marlow</p><p class="text-sm text-emerald-700">On time</p></section></div>`
+      <section class="mt-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200"><div class="flex items-center justify-between">${this.lineLabel("bus14")}
+        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">${icon("dot", "size-2.5")}On time</span></div>
+        ${this.rail({ dep: "17:30", from: "Kingsgate Rd", arr: "18:05", to: "Marlow" })}</section></div>`
   }
 
   accountHTML() {
     const s = this.s
-    const radio = (v, l, h) => `<label class="flex min-h-12 items-start gap-3 py-2"><input type="radio" name="notif" value="${v}" ${s.notif === v ? "checked" : ""} data-action="proto#setNotif" class="mt-1 size-5 accent-blue-600"><span><span class="font-medium">${l}</span><span class="block text-sm text-slate-600">${h}</span></span></label>`
-    return `<div class="p-4"><h1 class="text-2xl font-bold">Account</h1>
-      <fieldset class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><legend class="px-1 font-semibold">Disruption alerts for my trips</legend>
-        <p class="mb-2 text-sm text-slate-600">Only about your saved and planned trips. Separate from offers.</p>
-        ${radio("push", "Push and in-app", "Tell me as soon as a trip is affected")}
-        ${radio("inapp", "In-app only", "Show it when I open the app")}
-        ${radio("off", "Off", "Only update the trip card")}
-      </fieldset>
-      <div class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><label class="flex min-h-12 items-center justify-between gap-3"><span><span class="font-medium">Offers and news</span><span class="block text-sm text-slate-600">Marketing messages</span></span>
-        <input type="checkbox" role="switch" ${s.marketing ? "checked" : ""} data-action="proto#setMarketing" class="size-6 accent-blue-600"></label></div>
-      <div class="mt-4 rounded-2xl p-4 ring-1 ring-slate-200"><label class="flex min-h-12 items-center justify-between gap-3"><span><span class="font-medium">Step-free journeys only</span><span class="block text-sm text-slate-600">Hide alternatives with stairs or high-floor buses</span></span>
-        <input type="checkbox" role="switch" ${s.stepFree ? "checked" : ""} data-action="proto#setStepFree" class="size-6 accent-blue-600"></label></div></div>`
+    const radio = (v, l, h) => `<label class="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-slate-50"><span class="flex-1"><span class="block font-medium">${l}</span><span class="block text-sm text-slate-600">${h}</span></span>
+      <input type="radio" name="notif" value="${v}" ${s.notif === v ? "checked" : ""} data-action="proto#setNotif" class="size-5 accent-blue-700"></label>`
+    const toggle = (l, h, on, act) => `<label class="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50"><span><span class="block font-medium">${l}</span><span class="block text-sm text-slate-600">${h}</span></span>
+      <input type="checkbox" role="switch" ${on ? "checked" : ""} data-action="${act}" class="peer sr-only">
+      <span aria-hidden="true" class="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-blue-700 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"></span></label>`
+    const group = (title, body, note = "") => `<h2 class="mt-6 mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">${title}</h2>
+      <div class="divide-y divide-slate-200 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">${body}</div>${note ? `<p class="mt-2 px-1 text-xs text-slate-600">${note}</p>` : ""}`
+    return `<div class="px-4 pt-2 pb-6"><h1 class="text-3xl font-bold tracking-tight">Account</h1>
+      <fieldset><legend class="sr-only">Disruption alerts for my trips</legend>
+      ${group("Disruption alerts for my trips",
+        radio("push", "Push and in-app", "Tell me as soon as a trip is affected") + radio("inapp", "In-app only", "Show it when I open the app") + radio("off", "Off", "Only update the trip card"),
+        "Only about your saved and planned trips. Never marketing.")}</fieldset>
+      ${group("Marketing", toggle("Offers and news", "Promotions and service news", s.marketing, "proto#setMarketing"))}
+      ${group("Accessibility", toggle("Step-free journeys only", "Hide options with stairs or high-floor buses", s.stepFree, "proto#setStepFree"))}</div>`
   }
-  stubHTML(t) { return `<div class="p-4"><h1 class="text-2xl font-bold">${t[0].toUpperCase() + t.slice(1)}</h1><p class="mt-2 text-slate-600">Existing tab, unchanged by this feature.</p></div>` }
+  stubHTML(t) { return `<div class="px-4 pt-2"><h1 class="text-3xl font-bold tracking-tight">${t[0].toUpperCase() + t.slice(1)}</h1><p class="mt-2 text-slate-600">Existing tab, unchanged by this feature.</p></div>` }
 
   // ---------- Push ----------
   showPush(kind = "disruption") {
@@ -267,7 +312,7 @@ class ProtoController extends Controller {
   }
 
   badge(kind, text, ic) {
-    const c = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", bad: "bg-red-50 text-red-800 ring-red-200", warn: "bg-amber-50 text-amber-900 ring-amber-300", neutral: "bg-slate-100 text-slate-700 ring-slate-200" }[kind]
+    const c = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", bad: "bg-red-50 text-red-800 ring-red-200", warn: "bg-amber-50 text-amber-900 ring-amber-300", neutral: "bg-white text-slate-700 ring-slate-300" }[kind]
     return `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${c}">${icon(ic, "size-3.5")}${text}</span>`
   }
   ticketBadge(t) {
@@ -278,48 +323,56 @@ class ProtoController extends Controller {
 
   optionHTML(a, rec) {
     const sel = (this.s.selected || rec?.alt.id) === a.id
-    return `<label class="block cursor-pointer rounded-2xl p-4 transition ${sel ? "bg-blue-50 ring-2 ring-blue-700" : "bg-white ring-1 ring-slate-200 hover:ring-slate-300"}">
-      <span class="flex items-start gap-3"><input type="radio" name="alt" value="${a.id}" ${sel ? "checked" : ""} data-action="proto#select" class="mt-0.5 size-5 accent-blue-700">
-      <span class="min-w-0 flex-1">
-        <span class="flex items-baseline justify-between gap-2">
-          <span class="text-xs font-medium uppercase tracking-wide text-slate-600">${a.kind}</span>
-          <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">+${a.diff} min</span>
-        </span>
-        <span class="mt-1 flex items-center gap-2 text-lg font-semibold tabular-nums">${a.dep} ${icon("arrow", "size-4 text-slate-400")} ${a.arr}</span>
-        <span class="block text-sm text-slate-700">${a.title.replace(a.dep + " ", "")} · ${a.legs}</span>
-        <span class="mt-3 flex flex-wrap gap-1.5">${this.ticketBadge(a.ticket)}${this.badge(a.access.ok ? "neutral" : "warn", a.access.label, a.access.ok ? "access" : "stairs")}</span>
-      </span></span></label>`
+    const isRec = rec?.alt.id === a.id
+    return `<label class="block cursor-pointer overflow-hidden rounded-2xl transition ${sel ? "bg-blue-50 ring-2 ring-blue-700" : "bg-white ring-1 ring-slate-200 hover:ring-slate-400"}">
+      ${isRec ? `<span class="flex items-center gap-1.5 bg-blue-700 px-4 py-1.5 text-xs font-semibold text-white">${icon("star", "size-3.5")}Recommended</span>` : ""}
+      <span class="flex items-start gap-3 p-4">
+        <input type="radio" name="alt" value="${a.id}" ${sel ? "checked" : ""} data-action="proto#select" class="mt-1 size-5 accent-blue-700">
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center justify-between gap-2">${this.lineLabel(a.line)}
+            <span class="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">+${a.diff} min</span></span>
+          <span class="mt-2 flex items-baseline gap-2 text-xl font-semibold tracking-tight tabular-nums">${a.dep}<span class="text-slate-400" aria-label="to">→</span>${a.arr}</span>
+          <span class="block text-sm text-slate-600">${a.kind} · ${a.legs}</span>
+          ${isRec ? `<span class="mt-1 block text-sm font-medium text-blue-900">${rec.why}.</span>` : ""}
+          <span class="mt-3 flex flex-wrap gap-1.5">${this.ticketBadge(a.ticket)}${this.badge(a.access.ok ? "neutral" : "warn", a.access.label, a.access.ok ? "access" : "stairs")}</span>
+        </span></span></label>`
   }
 
   renderSheet(enter = false) {
     const s = this.s
     const { list, hidden } = this.options
     const rec = s.scenario === "none" ? null : this.recommend(list)
-    const others = s.scenario === "none" ? [] : list.filter(a => a.id !== rec?.alt.id)
+    const ordered = s.scenario === "none" ? [] : [rec?.alt, ...list.filter(a => a.id !== rec?.alt.id)].filter(Boolean)
     const body = s.scenario === "none"
-      ? `<div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200"><p class="font-semibold">No alternatives yet</p>
-          <p class="mt-1 text-sm text-slate-700">We're still looking. We'll update this as soon as there are options. Your trip is expected to restart around ${s.estEnd}.</p></div>`
-      : `${rec ? `<h3 class="text-sm font-semibold text-slate-900">Recommended</h3>
-          <p class="mb-3 text-sm text-slate-600">${rec.why}</p>${this.optionHTML(rec.alt, rec)}` : ""}
-         ${others.length ? `<h3 class="mt-4 mb-2 text-sm font-semibold">Other options</h3><div class="space-y-2">${others.map(a => this.optionHTML(a, rec)).join("")}</div>` : ""}
-         ${hidden ? `<p class="mt-2 text-xs text-slate-600">${hidden} option hidden because it isn't step-free. <button data-action="proto#goAccount" class="font-medium text-blue-700 underline">Change</button></p>` : ""}
-         ${s.scenario === "ticketUnknown" ? `<p class="mt-3 text-xs text-slate-600">We couldn't reach ticketing. Validity will show here when it's back.</p>` : ""}`
+      ? `<div class="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200"><p class="flex items-center gap-2 font-semibold">${icon("clock")}No alternatives yet</p>
+          <p class="mt-1 text-sm text-slate-700">We're still looking and will update this as soon as there are options. Your line is expected to restart around ${s.estEnd}.</p></div>`
+      : `<div class="mb-3 flex items-baseline justify-between"><h3 class="font-semibold">Choose an alternative</h3><span class="text-xs text-slate-600">${ordered.length} option${ordered.length === 1 ? "" : "s"}</span></div>
+         <div class="space-y-3" role="radiogroup" aria-label="Alternative journeys">${ordered.map(a => this.optionHTML(a, rec)).join("")}</div>
+         ${hidden ? `<p class="mt-3 text-xs text-slate-600">${hidden} option hidden because it isn't step-free. <button data-action="proto#goAccount" class="font-semibold text-blue-700 underline underline-offset-2">Change</button></p>` : ""}
+         ${s.scenario === "ticketUnknown" ? `<p class="mt-3 flex items-start gap-1.5 text-xs text-slate-600">${icon("help", "size-3.5 mt-px")}We couldn't reach ticketing. Validity will appear here when it's back.</p>` : ""}`
     const primary = s.scenario === "none"
       ? `<button data-action="proto#close" class="w-full ${PRIMARY}">Keep my trip and wait</button>`
       : `<button data-action="proto#switch" ${s.offline ? "disabled" : ""} class="w-full ${PRIMARY} disabled:bg-slate-200 disabled:text-slate-600">${s.offline ? "Can't switch while offline" : "Switch to this journey"}</button>
          <button data-action="proto#close" class="mt-2 w-full ${SECONDARY}">Keep my original trip</button>`
     this.sheetTarget.innerHTML = `
       <div class="absolute inset-0 bg-slate-900/50" data-action="click->proto#close" aria-hidden="true"></div>
-      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 flex max-h-[90%] flex-col rounded-t-3xl bg-white shadow-2xl"><div class="overflow-y-auto px-5 pt-3 pb-4">
-        <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
-        <div class="flex items-start justify-between gap-3">
-          <h2 id="sheet-title" tabindex="-1" class="text-xl font-bold">Your 07:42 is delayed about 25 min</h2>
-          <button data-action="proto#close" aria-label="Close" class="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100">${icon("x", "size-5")}</button>
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-title" class="${enter ? "sheet-enter" : ""} absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-3xl bg-slate-50 shadow-2xl">
+        <div class="overflow-y-auto px-5 pt-3 pb-4">
+          <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true"></div>
+          <div class="flex items-start justify-between gap-3">
+            <div>${this.lineLabel("coastal", ` · ${TRIP.from} → ${TRIP.to}`)}
+              <h2 id="sheet-title" tabindex="-1" class="mt-2 text-2xl font-bold tracking-tight">Your 07:42 is delayed about 25 min</h2>
+              <p class="mt-1 text-slate-700">Signal failure at Ashby.</p></div>
+            <button data-action="proto#close" aria-label="Close" class="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200">${icon("x", "size-5")}</button>
+          </div>
+          <dl class="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 ring-1 ring-slate-200 text-sm">
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Now arriving</dt><dd class="font-semibold tabular-nums">~08:47 <s class="font-normal text-slate-500">${TRIP.arr}</s></dd></div>
+            <div class="bg-white p-3"><dt class="text-xs text-slate-600">Expected to end</dt><dd class="font-semibold tabular-nums">around ${s.estEnd}</dd></div>
+          </dl>
+          <div class="mt-2">${this.source()}</div>
+          <div class="mt-6">${body}</div>
         </div>
-        <p class="mt-1 text-sm text-slate-700">Signal failure at Ashby · ${TRIP.from} → ${TRIP.to}, ${TRIP.line}</p>
-        <p class="mt-2 flex items-start gap-1.5 text-xs text-slate-600">${icon("clock", "size-3.5 mt-px")}<span>Issued by Tidewater Control at 07:18${s.updatedAt ? ` · <strong>Updated ${s.updatedAt}</strong>` : ""} · Expected to end around ${s.estEnd}</span></p>
-        <div class="mt-5">${body}</div>
-        </div><div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">${primary}</div>
+        <div class="border-t border-slate-200 bg-white px-5 pt-3 pb-5">${primary}</div>
       </div>`
   }
 
