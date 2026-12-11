@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Engineering notes · Disruption alerts and alternative journeys</title>
+<style>
+:root{--ink:#0f172a;--mute:#475569;--line:#e2e8f0;--blue:#1d4ed8}
+*{box-sizing:border-box} body{margin:0;font-family:ui-sans-serif,system-ui,sans-serif;color:var(--ink);background:#f8fafc;line-height:1.5;font-size:14px}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+header .links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+header .links a,header .links span{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
+header .links b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+header .links a:hover{border-color:#94a3b8}
+h1{font-size:28px;letter-spacing:-.02em;margin:4px 0} h2{font-size:18px;margin:40px 0 12px;padding-top:12px;border-top:1px solid var(--line)} h3{font-size:15px;margin:0}
+.eyebrow{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px} .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top} th{background:#f1f5f9;font-weight:600}
+code{font-size:12px;background:#f1f5f9;padding:1px 4px;border-radius:4px}
+.flow{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px} .flowstep{text-align:center;text-decoration:none;color:var(--ink);font-size:12px;font-weight:600}
+.flowstep img{width:150px;display:block;border-radius:18px;border:1px solid var(--line);margin-bottom:6px} .arrow{color:#94a3b8;font-size:20px}
+.screen{display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start;padding:20px;background:#fff;border:1px solid var(--line);border-radius:20px;margin-bottom:16px;break-inside:avoid}
+.shot{position:relative} .shot img{width:100%;display:block;border-radius:28px}
+.box{position:absolute;border:2px solid #e11d48;border-radius:8px;pointer-events:none}
+.pin{position:absolute;z-index:2;width:22px;height:22px;border-radius:999px;background:#e11d48;color:#fff;font:700 12px/22px ui-sans-serif,system-ui;text-align:center;box-shadow:0 0 0 2px #fff}
+.meta .sub{color:var(--mute);margin:4px 0 12px} .notes{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.notes li{display:flex;gap:10px} .num{flex:none;width:22px;height:22px;border-radius:999px;background:#e11d48;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center}
+.live{display:inline-block;margin-top:16px;color:var(--blue);font-weight:600;text-decoration:none}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .toc a{font-size:12px;padding:4px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none}
+ul.tight{margin:6px 0;padding-left:18px} ul.tight li{margin:3px 0}
+@media print{ body{background:#fff;font-size:9.5px;line-height:1.4} .wrap{padding:0;max-width:none} .live,.toc{display:none} h1{font-size:20px} h2{font-size:13px;margin:16px 0 8px;break-after:avoid} h3{font-size:11px} .screens{display:grid;grid-template-columns:1fr 1fr;gap:8px} .screen{grid-template-columns:130px 1fr;gap:10px;padding:8px;margin:0;border-radius:12px} .shot img{border-radius:14px} .pin,.num{width:16px;height:16px;font-size:9px;line-height:16px} .box{border-width:1.5px} .notes{gap:4px} .notes li{gap:6px} .flowstep img{width:95px;border-radius:10px} .card{padding:10px} th,td{padding:4px 6px} table{font-size:9px} .meta .sub{margin:2px 0 6px} }
+@page{size:Letter;margin:14mm}
+</style></head><body><div class="wrap">
+<header>
+<p class="eyebrow">Engineering notes · Tidewater Transit app (iOS and Android)</p>
+<h1>Disruption alerts and alternative journeys</h1>
+<div class="links">
+<a href="https://justalever.github.io/disruption-alerts-prototype/"><b>Prototype</b>justalever.github.io/disruption-alerts-prototype/</a>
+<span><b>Video walkthrough</b>VIDEO_LINK</span>
+<a href="https://justalever.github.io/disruption-alerts-prototype/spec/"><b>This spec (live, clickable)</b>justalever.github.io/disruption-alerts-prototype/spec/</a>
+</div>
+<p><b>Design system:</b> Tailwind CSS v4 default theme (colour, spacing, type scale, radius), no component library. Line chips use the -700 shades so white text passes AA. The prototype is static HTML with Stimulus and invented data only.</p>
+<nav class="toc"><a href="#flow">Flow</a><a href="#screens">Screens</a><a href="#data">Data contract</a><a href="#rules">Rules</a><a href="#states">States and edge cases</a><a href="#interactions">Interactions</a><a href="#a11y">Accessibility</a><a href="#events">Events</a><a href="#open">Open questions</a></nav>
+</header>
+
+<h2 id="flow">1. Core flow</h2>
+<div class="flow"><a href="#s-delayed" class="flowstep"><img src="img/delayed.png" alt=""><span>Alert on Home</span></a><span class=arrow>→</span><a href="#s-options" class="flowstep"><img src="img/options.png" alt=""><span>Options</span></a><span class=arrow>→</span><a href="#s-detail" class="flowstep"><img src="img/detail.png" alt=""><span>Confirm</span></a><span class=arrow>→</span><a href="#s-switched" class="flowstep"><img src="img/switched.png" alt=""><span>Switched</span></a><span class=arrow>→</span><a href="#s-restored" class="flowstep"><img src="img/restored.png" alt=""><span>Restored</span></a></div>
+<div class="grid2" style="margin-top:12px">
+<div class="card"><p class="eyebrow">In scope</p><ul class="tight"><li>Alert for saved or planned trips only: push, in-app banner, or card only</li><li>Options sheet: 1 recommended plus up to 2 more, each with time difference, ticket validity and access</li><li>Switch with confirm and undo. Original kept, one-tap switch back</li><li>States for no alternatives, ticketing down, offline, updated, ended</li></ul></div>
+<div class="card"><p class="eyebrow">Out of scope</p><ul class="tight"><li>Operator tooling that publishes disruptions</li><li>Deciding ticket validity (display only) and refunds (owned by ticketing)</li><li>Live location rerouting mid-journey</li><li>Taxi or rideshare vouchers (not in the brief)</li></ul></div>
+</div>
+
+<h2 id="screens">2. Screens and annotations</h2>
+<p style="color:var(--mute);margin-top:-4px">Each screen links to the same state in the live prototype. You can also switch states with the prototype controls panel.</p>
+<div class="screens"><article class="screen" id="s-delayed">
+  <div class="shot"><img src="img/delayed.png" alt="Home: trip delayed screen" loading="lazy"><span class="pin" style="left:calc(93.34% - 10px);top:calc(22.04% - 8px)">1</span><span class="box" style="left:6.67%;top:22.04%;width:86.67%;height:4.74%"></span><span class="pin" style="left:calc(89.22999999999999% - 10px);top:calc(32.46% - 8px)">2</span><span class="box" style="left:10.77%;top:32.46%;width:78.46%;height:6.16%"></span><span class="pin" style="left:calc(93.34% - 10px);top:calc(40.64% - 8px)">3</span><span class="box" style="left:6.67%;top:40.64%;width:86.67%;height:10.01%"></span><span class="pin" style="left:calc(93.34% - 10px);top:calc(50.65% - 8px)">4</span><span class="box" style="left:6.67%;top:50.65%;width:86.67%;height:5.69%"></span></div>
+  <div class="meta"><h3>Home: trip delayed</h3><p class="sub">Saved or planned trip matched by line and stop overlap with the disruption record.</p><ol class="notes"><li><span class="num">1</span><span>Status band: delay and a one-line reason from <code>disruption.reason</code>. Truncates to one line.</span></li><li><span class="num">2</span><span>Planned arrival struck through, new estimate prefixed with ~ in amber.</span></li><li><span class="num">3</span><span>Best option: the top-ranked alternative. Tapping goes straight to its journey detail.</span></li><li><span class="num">4</span><span>Opens the options sheet. Tapping anywhere else on the card does the same.</span></li></ol>
+  <a class="live" href="../index.html#state=delayed" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-push">
+  <div class="shot"><img src="img/push.png" alt="Push notification screen" loading="lazy"><span class="pin" style="left:calc(95.39% - 10px);top:calc(4.98% - 8px)">1</span><span class="box" style="left:4.62%;top:4.98%;width:90.77%;height:13.27%"></span></div>
+  <div class="meta"><h3>Push notification</h3><p class="sub">Push channel only. Tapping it opens the options sheet.</p><ol class="notes"><li><span class="num">1</span><span>Push: trip, reason, impact. Sent only when the channel is push. Opens the options sheet.</span></li></ol>
+  <a class="live" href="../index.html#state=push" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-options">
+  <div class="shot"><img src="img/options.png" alt="Options sheet screen" loading="lazy"><span class="pin" style="left:calc(80.0% - 10px);top:calc(16.82% - 8px)">1</span><span class="box" style="left:7.69%;top:16.82%;width:72.31%;height:7.58%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(29.61% - 8px)">2</span><span class="box" style="left:7.69%;top:29.61%;width:84.62%;height:7.11%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(37.67% - 8px)">3</span><span class="box" style="left:7.69%;top:37.67%;width:84.62%;height:1.9%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(45.43% - 8px)">4</span><span class="box" style="left:7.69%;top:45.43%;width:84.62%;height:10.78%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(62.08% - 8px)">5</span><span class="box" style="left:7.69%;top:62.08%;width:84.62%;height:2.31%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(90.76% - 8px)">6</span><span class="box" style="left:7.69%;top:90.76%;width:84.62%;height:5.69%"></span></div>
+  <div class="meta"><h3>Options sheet</h3><p class="sub">Bottom sheet at the large detent (92%). One recommended row, up to 2 others.</p><ol class="notes"><li><span class="num">1</span><span>Title is about this rider's trip, not the network.</span></li><li><span class="num">2</span><span>Now arriving, and expected end from <code>estimated_end</code>.</span></li><li><span class="num">3</span><span>Source and issue time are always shown. Shows 'Updated hh:mm' after changes.</span></li><li><span class="num">4</span><span>Recommended row, with the reason under the group. See the ranking rule.</span></li><li><span class="num">5</span><span>Up to 3 alternatives in total. Ticket validity comes from ticketing and is shown, never decided.</span></li><li><span class="num">6</span><span>Dismiss. No state change.</span></li></ol>
+  <a class="live" href="../index.html#state=options" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-detail">
+  <div class="shot"><img src="img/detail.png" alt="Journey detail and confirm screen" loading="lazy"><span class="pin" style="left:calc(29.630000000000003% - 10px);top:calc(10.42% - 8px)">1</span><span class="box" style="left:4.62%;top:10.42%;width:25.01%;height:5.21%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(28.9% - 8px)">2</span><span class="box" style="left:7.69%;top:28.9%;width:84.62%;height:7.11%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(41.7% - 8px)">3</span><span class="box" style="left:7.69%;top:41.7%;width:84.62%;height:26.07%"></span><span class="pin" style="left:calc(88.21% - 10px);top:calc(70.61% - 8px)">4</span><span class="box" style="left:20.0%;top:70.61%;width:68.21%;height:4.74%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(90.76% - 8px)">5</span><span class="box" style="left:7.69%;top:90.76%;width:84.62%;height:5.69%"></span></div>
+  <div class="meta"><h3>Journey detail and confirm</h3><p class="sub">Pushed inside the sheet. The only place a switch is committed.</p><ol class="notes"><li><span class="num">1</span><span>iOS-style push inside the sheet. Back slides to the list and focus returns to the row.</span></li><li><span class="num">2</span><span>Leave, arrive, and the difference against the original plan.</span></li><li><span class="num">3</span><span>Legs from the journey planner: walk, ride (line chip, stops), change.</span></li><li><span class="num">4</span><span>Ticket panel: valid, invalid or unknown, with the time it was checked.</span></li><li><span class="num">5</span><span>Confirm sets the trip's active journey to this alternative. The original is kept.</span></li></ol>
+  <a class="live" href="../index.html#state=detail" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-invalid">
+  <div class="shot"><img src="img/invalid.png" alt="Detail: ticket not valid screen" loading="lazy"><span class="pin" style="left:calc(88.21% - 10px);top:calc(79.85% - 8px)">1</span><span class="box" style="left:20.0%;top:79.85%;width:68.21%;height:4.74%"></span><span class="pin" style="left:calc(92.3% - 10px);top:calc(55.91% - 8px)">2</span><span class="box" style="left:16.92%;top:55.91%;width:75.38%;height:4.98%"></span></div>
+  <div class="meta"><h3>Detail: ticket not valid</h3><p class="sub">Ticket and access warnings at the point of decision.</p><ol class="notes"><li><span class="num">1</span><span>Not valid: red panel. Still selectable, never recommended.</span></li><li><span class="num">2</span><span>Stairs flagged on the leg. Hidden entirely when step-free only is on.</span></li></ol>
+  <a class="live" href="../index.html#state=invalid" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-switched">
+  <div class="shot"><img src="img/switched.png" alt="Home: switched screen" loading="lazy"><span class="pin" style="left:calc(93.34% - 10px);top:calc(22.04% - 8px)">1</span><span class="box" style="left:6.67%;top:22.04%;width:86.67%;height:4.74%"></span><span class="pin" style="left:calc(87.18% - 10px);top:calc(45.26% - 8px)">2</span><span class="box" style="left:59.84%;top:45.26%;width:27.34%;height:5.21%"></span><span class="pin" style="left:calc(89.22999999999999% - 10px);top:calc(52.37% - 8px)">3</span><span class="box" style="left:10.77%;top:52.37%;width:78.46%;height:1.9%"></span></div>
+  <div class="meta"><h3>Home: switched</h3><p class="sub">Persistent state with a one-tap switch back.</p><ol class="notes"><li><span class="num">1</span><span>Switched state stays on Home until the trip ends or the rider switches back.</span></li><li><span class="num">2</span><span>One tap restores the original journey.</span></li><li><span class="num">3</span><span>The original keeps being watched. Notify when it's restored.</span></li></ol>
+  <a class="live" href="../index.html#state=switched" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-restored">
+  <div class="shot"><img src="img/restored.png" alt="Home: original service back screen" loading="lazy"><span class="pin" style="left:calc(93.34% - 10px);top:calc(22.04% - 8px)">1</span><span class="box" style="left:6.67%;top:22.04%;width:86.67%;height:4.74%"></span><span class="pin" style="left:calc(48.980000000000004% - 10px);top:calc(47.16% - 8px)">2</span><span class="box" style="left:10.77%;top:47.16%;width:38.21%;height:5.69%"></span></div>
+  <div class="meta"><h3>Home: original service back</h3><p class="sub">Triggered when the disruption ends and the rider has switched.</p><ol class="notes"><li><span class="num">1</span><span>Original service restored (the disruption has ended).</span></li><li><span class="num">2</span><span>Primary is switch back, secondary is stay.</span></li></ol>
+  <a class="live" href="../index.html#state=restored" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-noalts">
+  <div class="shot"><img src="img/noalts.png" alt="Empty: no alternatives yet screen" loading="lazy"><span class="pin" style="left:calc(88.19999999999999% - 10px);top:calc(44.3% - 8px)">1</span><span class="box" style="left:11.79%;top:44.3%;width:76.41%;height:2.84%"></span></div>
+  <div class="meta"><h3>Empty: no alternatives yet</h3><p class="sub">Planner returned nothing. Updates in place.</p><ol class="notes"><li><span class="num">1</span><span>Planner returned 0. Empty state with the expected end. Updates live when options arrive.</span></li></ol>
+  <a class="live" href="../index.html#state=noalts" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-ticketdown">
+  <div class="shot"><img src="img/ticketdown.png" alt="Error: ticketing unavailable screen" loading="lazy"><span class="pin" style="left:calc(92.31% - 10px);top:calc(45.43% - 8px)">1</span><span class="box" style="left:7.69%;top:45.43%;width:84.62%;height:10.78%"></span><span class="pin" style="left:calc(88.19999999999999% - 10px);top:calc(87.49% - 8px)">2</span><span class="box" style="left:11.79%;top:87.49%;width:76.41%;height:4.62%"></span></div>
+  <div class="meta"><h3>Error: ticketing unavailable</h3><p class="sub">Degrade to 'Check ticket'. Never claim validity.</p><ol class="notes"><li><span class="num">1</span><span>Ticketing timed out (over 2 s): 'Check ticket', never 'valid'.</span></li><li><span class="num">2</span><span>Explains why. Refreshes when ticketing responds.</span></li></ol>
+  <a class="live" href="../index.html#state=ticketdown" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-inapp">
+  <div class="shot"><img src="img/inapp.png" alt="Alerts set to in-app only screen" loading="lazy"><span class="pin" style="left:calc(57.93% - 10px);top:calc(23.58% - 8px)">1</span><span class="box" style="left:18.97%;top:23.58%;width:38.96%;height:2.01%"></span><span class="pin" style="left:calc(61.459999999999994% - 10px);top:calc(77.67% - 8px)">2</span><span class="box" style="left:10.77%;top:77.67%;width:50.69%;height:5.69%"></span></div>
+  <div class="meta"><h3>Alerts set to in-app only</h3><p class="sub">Banner instead of a push, plus a one-time nudge.</p><ol class="notes"><li><span class="num">1</span><span>In-app only: banner on Home instead of a push.</span></li><li><span class="num">2</span><span>One-time nudge: disruption-only push, separate from marketing.</span></li></ol>
+  <a class="live" href="../index.html#state=inapp" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-account">
+  <div class="shot"><img src="img/account.png" alt="Account: alert and access settings screen" loading="lazy"><span class="pin" style="left:calc(6.67% - 10px);top:calc(13.86% - 8px)">1</span><span class="box" style="left:6.41%;top:13.86%;width:0.26%;height:0.12%"></span><span class="pin" style="left:calc(60.790000000000006% - 10px);top:calc(55.92% - 8px)">2</span><span class="box" style="left:10.77%;top:55.92%;width:50.02%;height:2.84%"></span><span class="pin" style="left:calc(73.85% - 10px);top:calc(69.67% - 8px)">3</span><span class="box" style="left:10.77%;top:69.67%;width:63.08%;height:2.84%"></span></div>
+  <div class="meta"><h3>Account: alert and access settings</h3><p class="sub">Disruption alerts are separate from marketing.</p><ol class="notes"><li><span class="num">1</span><span>Channel per rider: push, in-app or off. Never used for marketing.</span></li><li><span class="num">2</span><span>Marketing is a separate toggle.</span></li><li><span class="num">3</span><span>Access filter applied to every alternatives list.</span></li></ol>
+  <a class="live" href="../index.html#state=account" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article><article class="screen" id="s-trip">
+  <div class="shot"><img src="img/trip.png" alt="Trip detail (no disruption) screen" loading="lazy"><span class="pin" style="left:calc(66.77% - 10px);top:calc(16.34% - 8px)">1</span><span class="box" style="left:7.69%;top:16.34%;width:59.08%;height:3.79%"></span><span class="pin" style="left:calc(92.31% - 10px);top:calc(54.37% - 8px)">2</span><span class="box" style="left:7.69%;top:54.37%;width:84.62%;height:2.31%"></span></div>
+  <div class="meta"><h3>Trip detail (no disruption)</h3><p class="sub">Every card opens. Shows pass and alert channel.</p><ol class="notes"><li><span class="num">1</span><span>Every trip card opens its trip detail.</span></li><li><span class="num">2</span><span>Pass validity and the alert channel for this trip.</span></li></ol>
+  <a class="live" href="../index.html#state=trip" target="_blank" rel="noopener">Open this state in the prototype ↗</a></div></article></div>
+
+<h2 id="data">3. Data contract (what the app needs)</h2>
+<table><tr><th>Source</th><th>Field</th><th>Notes</th></tr>
+<tr><td rowspan="7">Disruption record<br><small>(brief)</small></td><td><code>id</code>, <code>affected_lines[]</code>, <code>affected_stops[]</code></td><td>Matched against saved and planned trips (line and stop overlap, same time window).</td></tr>
+<tr><td><code>start_time</code>, <code>estimated_end</code></td><td>"Expected to end around hh:mm". Rounded to 5 min.</td></tr>
+<tr><td><code>reason</code> (free text)</td><td>Shown verbatim in the sheet. The band takes the first clause, truncated.</td></tr>
+<tr><td><code>issued_by</code>, <code>issued_at</code> <b>(ask)</b></td><td>Not in the brief's record. Needed for trust. Fallback: "Issued at" receipt time.</td></tr>
+<tr><td><code>updated_at</code> <b>(ask)</b></td><td>Drives "Updated hh:mm", re-ranking and an a11y announcement.</td></tr>
+<tr><td><code>status</code>: active / ended</td><td>"Ended" clears the card, or shows "Original service is back" if switched.</td></tr>
+<tr><td>Impact per trip</td><td>Delay in minutes or cancelled, computed by the planner for the rider's trip.</td></tr>
+<tr><td>Journey planner</td><td><code>alternatives[]</code>: legs, dep, arr, line, step-free flags</td><td>Max 3 shown. Exclude options that leave before the rider can reach them.</td></tr>
+<tr><td>Ticketing</td><td><code>validity(pass, alternative)</code> → valid / invalid / unknown, <code>checked_at</code></td><td>Timeout 2 s → unknown. Never cache "valid" for more than 5 min.</td></tr>
+<tr><td>Rider</td><td><code>disruption_alerts</code>: push / in_app / off, <code>step_free_only</code>, <code>marketing_opt_in</code></td><td>The disruption channel is independent of marketing.</td></tr>
+<tr><td>Trip</td><td><code>original_journey</code>, <code>active_journey</code>, <code>switched_at</code></td><td>The switch only changes <code>active_journey</code>. The original is never deleted.</td></tr>
+</table>
+
+<h2 id="rules">4. Rules</h2>
+<div class="grid2">
+<div class="card"><p class="eyebrow">Recommendation ranking</p><ol class="tight"><li>Exclude tickets known to be invalid and options that fail the rider's access needs</li><li>Same line, later departure if extra ≤ <b>20 min</b> (product to confirm)</li><li>Otherwise, fastest arrival</li><li>None qualify → no "Recommended" group, list only</li></ol><p>The reason is always shown in plain words, for example "Fastest that's valid with your pass."</p></div>
+<div class="card"><p class="eyebrow">Notifications</p><ul class="tight"><li>One push per disruption per trip. Updates are silent in-app unless the delay changes by ≥ 10 min or alternatives first appear</li><li>"Restored" push only if the rider switched</li><li>Respect the OS permission and the in-app channel setting. Off means the card updates only</li><li>Never batch with marketing</li></ul></div>
+</div>
+
+<h2 id="states">5. States and edge cases</h2>
+<table><tr><th>State</th><th>Trigger</th><th>Behaviour</th></tr>
+<tr><td>Alternatives ready</td><td>Record matches a trip</td><td>Card, push, sheet with recommended row</td></tr>
+<tr><td>No alternatives yet</td><td>Planner returns 0</td><td>Empty state with expected end. Card says "Looking for alternatives". Updates in place</td></tr>
+<tr><td>Ticket unknown</td><td>Ticketing error or timeout</td><td>"Check ticket" in amber. Can still recommend on access and time. Shows reason text</td></tr>
+<tr><td>Ticket invalid</td><td>Ticketing says no</td><td>Red, never recommended, still selectable with a warning on confirm</td></tr>
+<tr><td>Step-free only</td><td>Rider setting</td><td>Non-step-free options hidden, with "1 option hidden · Change"</td></tr>
+<tr><td>Updated</td><td>New <code>updated_at</code></td><td>"Updated hh:mm", re-rank, polite live announcement. If the active alternative is now affected, treat as a new disruption</td></tr>
+<tr><td>Switched</td><td>Confirm</td><td>Toast with Undo (8 s, pauses on hover and focus). Home card shows the new journey and switch back</td></tr>
+<tr><td>Restored</td><td><code>status=ended</code> while switched</td><td>Green card: switch back or stay. Push if channel = push</td></tr>
+<tr><td>Ended, not switched</td><td><code>status=ended</code></td><td>Card returns to on time, "Earlier disruption resolved hh:mm"</td></tr>
+<tr><td>Offline</td><td>No network</td><td>Banner with last updated time. Switch disabled ("Can't switch while offline")</td></tr>
+<tr><td>Multiple disruptions</td><td>2+ records on one trip</td><td>Worst impact first, reasons combined in the sheet</td></tr>
+<tr><td>Trip already started</td><td>Now > departure</td><td>No alternatives (no live location). Show expected end and "Ask staff"</td></tr>
+<tr><td>Missed alternative</td><td>Departs before the rider can reach it</td><td>Removed from the list on refresh</td></tr>
+</table>
+
+<h2 id="interactions">6. Interactions and motion</h2>
+<ul class="tight">
+<li><b>Sheet:</b> slides up 220 ms ease-out, 92% height, scrim tap or Esc closes, sticky footer. Focus moves to the title and is trapped inside. Closing returns focus to the card.</li>
+<li><b>List → detail:</b> iOS push, 320 ms translateX(100%→0). Back pops with a short slide. Focus goes to the detail title, and on back returns to the row.</li>
+<li><b>Card:</b> the whole card is the tap target (stretched link). Inner buttons sit above it.</li>
+<li><b>Undo toast:</b> 8 s, pauses on hover and focus, and has an Undo button. Undo restores the original instantly.</li>
+<li><b>prefers-reduced-motion:</b> all transitions removed.</li>
+</ul>
+
+<h2 id="a11y">7. Accessibility (WCAG 2.2 AA)</h2>
+<div class="grid2"><div class="card"><ul class="tight"><li>No colour-only meaning: ticket and access always use an icon plus text</li><li>Targets ≥ 44 px (exceeds 2.5.8's 24 px)</li><li>Struck-through times have an <code>aria-label</code> ("was 08:22"). The estimate has an sr-only "now about"</li><li>Dialog: <code>role=dialog</code>, <code>aria-modal</code>, labelled by its title, focus trap, Esc closes</li></ul></div>
+<div class="card"><ul class="tight"><li>Polite <code>aria-live</code> for pushes, updates and switch confirmations</li><li>Switches are native checkboxes with <code>role=switch</code> and a visible focus ring</li><li>Contrast: body slate-600 or darker on white/slate-50; amber-800/900 on amber-50/100; white on -700 chips</li><li>Times use <code>tabular-nums</code>. Absolute times are always shown, never only "in 5 min"</li></ul></div></div>
+
+<h2 id="events">8. Events (for the success metrics)</h2>
+<table><tr><th>Event</th><th>Props</th><th>Metric</th></tr>
+<tr><td><code>disruption_alert_delivered</code></td><td>alert_id, trip_id, channel, delay_min</td><td>Reach. Also lets support look up what the rider was shown</td></tr>
+<tr><td><code>alternatives_opened</code></td><td>alert_id, source (push / card / banner)</td><td>≥ 40% of riders with an affected saved trip</td></tr>
+<tr><td><code>alternative_viewed</code> / <code>switch_confirmed</code> / <code>switch_undone</code> / <code>switched_back</code></td><td>alert_id, alt_id, rank, recommended, ticket</td><td>Quality of the recommendation</td></tr>
+<tr><td><code>alert_settings_changed</code></td><td>from, to</td><td>Opt-in for disruption-only push</td></tr>
+</table>
+<p style="color:var(--mute)">Support gap: agents can't see what the rider saw. Store <code>alert_id</code> with the delivered payload so agents can look it up.</p>
+
+<h2 id="open">9. Open questions</h2>
+<ol class="tight"><li>Can the disruption record carry <code>issued_by</code>, <code>issued_at</code> and <code>updated_at</code>?</li><li>Is the 20-minute same-line threshold right?</li><li>Ticketing API latency and rate limits for up to 3 validity checks per alert</li><li>Where does the step-free preference live today, if anywhere?</li></ol>
+
+<h2>10. How this was made</h2>
+<p>AI tools: Claude Opus 5.5 (Claude Code) for survey cleaning, synthesis, directions, the state matrix, copy, prototype code, headless-Chrome screenshot review and this spec's screens and annotation coordinates. A local model did the first-pass ingestion of the case pack. The raw brief, research notes and survey export never went into a consumer AI tool. The prototype and this page contain invented data only. Every AI output was reviewed. Errors caught are logged in the workflow notes and shown in the video.</p>
+</div></body></html>

@@ -127,7 +127,36 @@ const initial = () => ({
 class ProtoController extends Controller {
   static targets = ["screen", "tabs", "push", "sheet", "toast", "live", "offline", "debug", "clock"]
 
-  connect() { this.s = initial(); this.render() }
+  connect() {
+    this.s = initial(); this.render()
+    this.goto(); window.addEventListener("hashchange", () => this.goto())
+  }
+  // Deep links for the spec: index.html#state=options
+  goto() {
+    const st = new URLSearchParams(location.hash.slice(1)).get("state")
+    if (!st) return
+    this.reset()
+    const pub = sc => this.publish({ params: { scenario: sc } })
+    const opts = sc => { pub(sc); this.tapPush() }
+    const clearPush = () => this.pushTarget.innerHTML = ""
+    const steps = {
+      home: () => {},
+      push: () => pub("ready"),
+      delayed: () => { pub("ready"); clearPush() },
+      options: () => opts("ready"),
+      detail: () => { opts("ready"); this.pick({ params: { id: "bus" } }) },
+      invalid: () => { opts("ready"); this.pick({ params: { id: "harbour" } }) },
+      switched: () => { pub("ready"); clearPush(); this.s.switchedTo = "bus"; this.render() },
+      restored: () => { pub("ready"); clearPush(); this.s.switchedTo = "bus"; this.restore(); clearPush() },
+      noalts: () => opts("none"),
+      ticketdown: () => opts("ticketUnknown"),
+      offline: () => { opts("ready"); this.toggleOffline() },
+      inapp: () => { this.s.notif = "inapp"; pub("ready") },
+      trip: () => this.openTrip({ params: { trip: "main" } }),
+      account: () => { this.s.tab = "account"; this.render() },
+    }
+    steps[st]?.()
+  }
 
   // ---------- Simulated events ----------
   publish({ params: { scenario } }) {
